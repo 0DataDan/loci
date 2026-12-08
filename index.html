@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOCI · Part 107 Visual Guide</title>
+  <meta name="description" content="LOCI — Interactive visual concept cards for faster learning and retention." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <h1 class="deck-title">LOCI <span class="deck-subtitle">/ Part 107</span></h1>
+      <div class="topbar-meta">
+        <span id="deck-score" class="score-pill mono">0/8 solved</span>
+        <span id="deck-progress" class="deck-progress mono">1 of 8</span>
+      </div>
+    </header>
+
+    <nav id="deck-nav" class="deck-nav" aria-label="Study cards"></nav>
+
+    <main id="card-stage" class="card-stage" aria-live="polite"></main>
+
+    <section id="deck-summary" class="deck-summary" hidden aria-live="polite">
+      <div>
+        <h2 class="deck-summary-title">Deck Complete — 8 of 8 Concepts Mastered</h2>
+        <p class="deck-summary-sub">You’ve worked through Regulations, Airspace, Airport Operations, Night Ops, Remote ID, and Weather.</p>
+      </div>
+      <button id="reset-deck-btn" type="button" class="btn">Reset Deck</button>
+    </section>
+
+    <footer class="deck-footer">
+      <button id="prev-btn" type="button" class="btn">← Previous</button>
+      <span class="footer-hint">Tip: Swipe or use ← / → arrow keys</span>
+      <button id="next-btn" type="button" class="btn btn-primary">Next Card →</button>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
