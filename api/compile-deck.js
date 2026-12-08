@@ -1,7 +1,7 @@
 // Vercel Serverless Function — Compiles raw study notes into LOCI visual concept cards
 // Requires GEMINI_API_KEY in Vercel Environment Variables.
 
-const MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+const MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
 const SYSTEM_PROMPT = `You are the curriculum compiler for LOCI, a visual certification exam-prep app.
 Your job is to read messy raw study notes, course transcripts, or study guides and distill them into 4 to 8 high-value, testable visual concept cards.
@@ -148,7 +148,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please provide a deck title and at least a paragraph of study notes.' });
     }
 
-    const trimmedNotes = notes.slice(0, 24000);
+    const trimmedNotes = notes.slice(0, 12000);
 
     const userPrompt = `Deck Title: ${title}
 
@@ -187,41 +187,44 @@ Return a JSON object with this exact shape:
 }`;
 
     let rawText = null;
-    let lastError = 'Unknown upstream error';
+    const errors = [];
 
     for (const model of MODELS) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const upstream = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.3,
-            responseMimeType: 'application/json'
-          }
-        })
-      });
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const upstream = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json'
+            }
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
 
-      if (upstream.ok) {
-        const data = await upstream.json();
-        rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
-        if (rawText) break;
-        lastError = `${model} returned an empty response.`;
-      } else {
-        const errBody = await upstream.json().catch(() => ({}));
-        const msg = errBody?.error?.message || `HTTP ${upstream.status}`;
-        lastError = `${model}: ${msg}`;
-        console.error('Gemini API error:', lastError);
+        if (upstream.ok) {
+          const data = await upstream.json();
+          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+          if (rawText) break;
+          errors.push(`${model}: empty response`);
+        } else {
+          const errBody = await upstream.json().catch(() => ({}));
+          const msg = errBody?.error?.message || `HTTP ${upstream.status}`;
+          errors.push(`${model}: ${msg}`);
+        }
+      } catch (e) {
+        errors.push(`${model}: ${e.message}`);
       }
     }
 
     if (!rawText) {
-      return res.status(502).json({ error: `AI compiler error (${lastError})` });
+      return res.status(502).json({ error: `AI compiler error — ${errors.join(' | ')}` });
     }
 
     const parsed = extractJsonObject(rawText);
