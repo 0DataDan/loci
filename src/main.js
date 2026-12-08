@@ -95,7 +95,7 @@ const CARDS = [
     shortLabel: '03 Over People',
     category: 'Crowd Rules · Regulations',
     title: 'Flying Over People: 4 Tiers',
-    challenge: 'Compare each tier’s flight path between the Open-Air Park Festival and the Closed Site. Which tier is NEVER allowed over an open-air crowd?',
+    challenge: 'Switch through all 4 tiers in the scene below. Which tier is NEVER allowed to fly over an open-air crowd like a park festival?',
     takeaway: 'Tier 3 (Cat 3) drones carry higher impact energy and are strictly barred from open-air crowds — they may only fly over people inside a closed or fenced site where everyone is briefed or under cover.',
     why: 'The FAA matches drone weight and kinetic energy to crowd exposure: lighter or certified aircraft may fly over open gatherings, while heavier uncertified Tier 3 drones require a controlled site.'
   },
@@ -104,7 +104,7 @@ const CARDS = [
     shortLabel: '04 Weather',
     category: 'Weather & Visibility',
     title: 'Reading a Weather Report (METAR)',
-    challenge: 'Inspect the weather report and cloud-buffer animation. Under BKN008, what is the highest legal height you can fly?',
+    challenge: 'Step through the weather report left-to-right and watch the cloud-buffer diagram. Under BKN008, what is the highest legal height you can fly?',
     takeaway: 'Cloud heights in METARs are listed in hundreds of feet above ground (BKN008 = 800 ft). Staying 500 ft below clouds caps your max legal altitude at 300 ft.',
     why: 'Part 107 requires at least 3 statute miles of visibility and 500 ft of vertical space below clouds so you can see and avoid manned aircraft descending out of a low cloud layer.'
   },
@@ -113,7 +113,7 @@ const CARDS = [
     shortLabel: '05 Traffic Pattern',
     category: 'Airport Operations',
     title: 'Non-Towered Airport Traffic & Radio',
-    challenge: 'Watch the airplane fly the standard pattern around Runway 27. Unless marked otherwise, which way are traffic turns always made?',
+    challenge: 'Follow the airplane around Runway 27 (or tap any leg below to pause on it). Unless marked otherwise, which way are traffic turns always made?',
     takeaway: 'Standard airport traffic patterns use left-hand turns. Right-hand turns are only used when specifically marked (such as "RP" on a chart or in the Chart Supplement).',
     why: 'Listening to the local radio frequency (CTAF) lets you picture exactly where manned airplanes are turning—downwind, base, or final—so you can keep your drone well clear.'
   },
@@ -121,8 +121,8 @@ const CARDS = [
     id: 'remoteid',
     shortLabel: '06 Remote ID',
     category: 'Identification · Part 89',
-    title: 'Remote ID Switchboard',
-    challenge: 'You want to fly a registered 1.2 lb drone outside a FRIA with NO built-in Standard Remote ID. What is required to fly legally?',
+    title: 'Remote ID Compliance',
+    challenge: 'You want to fly a registered 1.2 lb drone outside a FRIA with NO built-in Standard Remote ID. Choose an option below to test what makes the flight legal.',
     takeaway: 'Any drone that must be registered (0.55 lb or more, or flown under Part 107) needs Standard Remote ID, an attachable Broadcast Module (visual line-of-sight only), or must fly inside an FAA-approved FRIA.',
     why: 'Remote ID acts like a digital license plate in the sky, broadcasting the drone’s position and takeoff/operator location so airspace users and authorities can identify active flights.'
   },
@@ -191,32 +191,24 @@ const AIRSPACE_LAYERS = {
 
 const PEOPLE_TIERS = {
   1: {
-    tab: 'Tier 1 (Tiny · ≤0.55 lb)',
-    maxSpec: 'Tiny · Under 0.55 lb (250 g)',
-    maxSub: 'Very light drone with covered propellers so blades cannot cut skin.',
-    whereSpec: 'Open-air crowds allowed',
-    whereSub: 'Can fly over parks and outdoor gatherings when broadcasting Remote ID.'
+    tab: 'Tier 1 (Cat 1)',
+    hudTitle: '≤ 0.55 lb (250 g) · Covered blades',
+    hudRule: 'Open-air crowds allowed (with Remote ID for sustained flight)'
   },
   2: {
-    tab: 'Tier 2 (Light · Tested)',
-    maxSpec: 'Light · Safety-Tested',
-    maxSub: 'Tested to low impact energy with no exposed sharp blades.',
-    whereSpec: 'Open-air crowds allowed',
-    whereSub: 'Can fly over outdoor crowds when broadcasting Remote ID.'
+    tab: 'Tier 2 (Cat 2)',
+    hudTitle: 'Low-impact safety-tested · No exposed blades',
+    hudRule: 'Open-air crowds allowed (with Remote ID for sustained flight)'
   },
   3: {
-    tab: 'Tier 3 (Heavier · Restricted)',
-    maxSpec: 'Heavier · Higher Impact',
-    maxSub: 'Carries more weight and impact energy than Tiers 1 & 2.',
-    whereSpec: 'Closed / fenced sites only',
-    whereSub: 'Everyone inside must be briefed or under cover — never open-air crowds.'
+    tab: 'Tier 3 (Cat 3)',
+    hudTitle: 'Heavier / higher impact energy',
+    hudRule: 'Closed or fenced sites only — briefed crew or people under cover'
   },
   4: {
-    tab: 'Tier 4 (Certified Aircraft)',
-    maxSpec: 'FAA-Certified Aircraft',
-    maxSub: 'Built and maintained to full aviation airworthiness standards.',
-    whereSpec: 'Open-air crowds allowed',
-    whereSub: 'Cleared for sustained flight over crowds per its flight manual.'
+    tab: 'Tier 4 (Cat 4)',
+    hudTitle: 'Full FAA Airworthiness Certificate',
+    hudRule: 'Open-air crowds allowed per approved flight manual'
   }
 };
 
@@ -256,9 +248,9 @@ const state = {
   halo: { distance: 550, altitude: 400, chosen: null, feedback: '', feedbackType: '' },
   airspace: { selected: 'B', chosen: null, feedback: '', feedbackType: '' },
   people: { tier: 1, chosen: null, feedback: '', feedbackType: '' },
-  weather: { reportKey: 'default', selectedTokenIdx: 4, chosen: null, feedback: '', feedbackType: '' },
+  weather: { reportKey: 'default', selectedTokenIdx: 0, chosen: null, feedback: '', feedbackType: '' },
   traffic: { direction: 'left', chosen: null, feedback: '', feedbackType: '' },
-  remoteid: { registered: true, standardRid: false, inFria: false, chosen: null, feedback: '', feedbackType: '' },
+  remoteid: { chosen: null, feedback: '', feedbackType: '' },
   night: { chosen: null, feedback: '', feedbackType: '' },
   chart: { zone: 'dashed', chosen: null, feedback: '', feedbackType: '' }
 };
@@ -328,7 +320,7 @@ function buildTakeawayHtml(card) {
   if (!unlocked) {
     return `
       <div class="takeaway-locked">
-        <span>Answer the question above to unlock the key rule.</span>
+        <span>Answer the challenge above to unlock the key rule.</span>
         <button id="reveal-takeaway-btn" type="button" class="btn btn-subtle">Show takeaway</button>
       </div>
     `;
@@ -362,7 +354,7 @@ function refreshTakeaway(cardId) {
   if (bar && tag) {
     const isSolved = state.solved[cardId];
     bar.className = isSolved ? 'challenge-bar is-solved' : 'challenge-bar';
-    tag.textContent = isSolved ? 'Solved' : 'Question';
+    tag.textContent = isSolved ? 'Solved ✓' : 'Challenge';
   }
   renderNav();
 }
@@ -380,6 +372,11 @@ function renderCard() {
   const stage = document.getElementById('card-stage');
   const isSolved = state.solved[card.id];
 
+  // Retrigger subtle reveal animation on card switch
+  stage.style.animation = 'none';
+  void stage.offsetWidth;
+  stage.style.animation = '';
+
   stage.innerHTML = `
     <header class="card-header">
       <span class="card-kicker">${card.category}</span>
@@ -387,9 +384,8 @@ function renderCard() {
     </header>
 
     <div id="challenge-bar" class="challenge-bar${isSolved ? ' is-solved' : ''}">
-      <span id="challenge-tag" class="challenge-tag">${isSolved ? 'Solved' : 'Question'}</span>
+      <span id="challenge-tag" class="challenge-tag">${isSolved ? 'Solved ✓' : 'Challenge'}</span>
       <p class="challenge-text">${card.challenge}</p>
-      <p class="challenge-helper">Watch the scenario below, then choose your answer at the bottom.</p>
     </div>
 
     <div id="card-body" style="display:flex;flex-direction:column;gap:0.9rem;"></div>
@@ -419,6 +415,9 @@ function renderCard() {
   else if (card.id === 'chart') mountChartCard(body);
 }
 
+// =========================================================================
+// CARD 01: THE 400-FOOT STRUCTURE HALO
+// =========================================================================
 function mountHaloCard(container) {
   const GROUND_Y = 238;
   const TOWER_X = 94;
@@ -436,8 +435,8 @@ function mountHaloCard(container) {
           <text x="50" y="${altToY(ft) + 3.5}" text-anchor="end" fill="#5C5A54" font-family="Courier Prime, monospace" font-size="10">${ft} ft</text>
         `).join('')}
 
-        <rect x="${TOWER_X}" y="${altToY(700)}" width="${400 * PX_X}" height="${700 * PX_Y}" fill="#EEF3FC" />
-        <rect x="${distToX(400)}" y="${altToY(400)}" width="${300 * PX_X}" height="${400 * PX_Y}" fill="#F6F4EF" />
+        <rect x="${TOWER_X}" y="${altToY(700)}" width="${400 * PX_X}" height="${700 * PX_Y}" fill="#EEF3FC" fill-opacity="0.88" />
+        <rect x="${distToX(400)}" y="${altToY(400)}" width="${300 * PX_X}" height="${400 * PX_Y}" fill="#F6F4EF" fill-opacity="0.7" />
 
         <path d="M ${TOWER_X} ${altToY(700)} L ${distToX(400)} ${altToY(700)} L ${distToX(400)} ${altToY(400)} L ${distToX(700)} ${altToY(400)}"
               fill="none" stroke="#1D4ED8" stroke-width="2" stroke-dasharray="6 4" />
@@ -486,20 +485,10 @@ function mountHaloCard(container) {
           <text id="halo-drone-label" x="0" y="-20" text-anchor="middle" fill="#181816" font-family="Courier Prime, monospace" font-size="10.5" font-weight="700"></text>
         </g>
       </svg>
-    </div>
 
-    <div class="focus-strip cols-3">
-      <div class="focus-stat">
-        <span class="focus-stat-label">Tower Height</span>
-        <span class="focus-stat-value mono">300 ft</span>
-      </div>
-      <div class="focus-stat">
-        <span class="focus-stat-label">Halo Radius</span>
-        <span class="focus-stat-value mono">400 ft</span>
-      </div>
-      <div class="focus-stat accent-neutral">
-        <span class="focus-stat-label">Live Drone Position</span>
-        <span id="halo-live-pos" class="focus-stat-value mono">550 ft · 400 ft</span>
+      <div class="canvas-hud">
+        <span class="canvas-hud-primary mono">Tower: 300 ft · Halo radius: 400 ft</span>
+        <span id="halo-live-pos" class="canvas-hud-sub mono">Drag drone or use sliders below</span>
       </div>
     </div>
 
@@ -520,7 +509,7 @@ function mountHaloCard(container) {
       </label>
     </div>
 
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">Highest legal altitude within 400 ft of the 300 ft tower:</span>
         <button type="button" class="choice-btn mono" data-ans="400">400 ft</button>
@@ -552,7 +541,6 @@ function mountHaloCard(container) {
     droneGroup.setAttribute('transform', 'translate(' + x.toFixed(1) + ', ' + y.toFixed(1) + ')');
     droneRing.setAttribute('fill', legal ? '#EEF3FC' : '#F6F4EF');
     droneRing.setAttribute('stroke', legal ? '#1D4ED8' : '#181816');
-    droneLabel.setAttribute('fill', '#181816');
     droneLabel.textContent = (isAnimFrame && !state.solved.halo && a > 420) ? '+400 ft halo' : Math.round(a) + ' ft';
     bracketEl.setAttribute('opacity', inHalo ? '1' : '0.35');
 
@@ -573,8 +561,8 @@ function mountHaloCard(container) {
       (isAnimFrame && !state.solved.halo && a > 420) ? 'Top of halo' : Math.round(a) + ' ft';
     document.getElementById('halo-live-pos').textContent =
       (isAnimFrame && !state.solved.halo && a > 420)
-        ? Math.round(d) + ' ft out · Halo top'
-        : Math.round(d) + ' ft out · ' + Math.round(a) + ' ft';
+        ? 'Drone: ' + Math.round(d) + ' ft out · Halo top'
+        : 'Drone: ' + Math.round(d) + ' ft out · ' + Math.round(a) + ' ft high';
   }
 
   const haloLoop = createLoopAnimation(4400, 1500, t => {
@@ -604,17 +592,13 @@ function mountHaloCard(container) {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.halo.chosen === val) {
-        btn.classList.add(val === '700' ? 'correct' : 'wrong');
-      }
+      if (state.halo.chosen === val) btn.classList.add(val === '700' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('halo-feedback');
     fb.textContent = state.halo.feedback;
     fb.className = 'feedback-note ' + state.halo.feedbackType;
     const topLbl = document.getElementById('halo-top-label');
-    if (topLbl && state.solved.halo) {
-      topLbl.textContent = '300 ft tower + 400 ft buffer = 700 ft';
-    }
+    if (topLbl && state.solved.halo) topLbl.textContent = '300 ft tower + 400 ft buffer = 700 ft';
   }
 
   toggleBtn.addEventListener('click', () => haloLoop.toggle());
@@ -634,10 +618,8 @@ function mountHaloCard(container) {
     const rect = svg.getBoundingClientRect();
     const sx = ((e.clientX - rect.left) / rect.width) * 660;
     const sy = ((e.clientY - rect.top) / rect.height) * 270;
-    const rawD = Math.round((sx - TOWER_X) / PX_X / 5) * 5;
-    const rawA = Math.round((GROUND_Y - sy) / PX_Y / 5) * 5;
-    state.halo.distance = Math.max(0, Math.min(700, rawD));
-    state.halo.altitude = Math.max(0, Math.min(800, rawA));
+    state.halo.distance = Math.max(0, Math.min(700, Math.round((sx - TOWER_X) / PX_X / 5) * 5));
+    state.halo.altitude = Math.max(0, Math.min(800, Math.round((GROUND_Y - sy) / PX_Y / 5) * 5));
     renderHaloVisual(state.halo.distance, state.halo.altitude, false);
   }
 
@@ -673,6 +655,9 @@ function mountHaloCard(container) {
   syncHaloQuiz();
 }
 
+// =========================================================================
+// CARD 02: AIRSPACE LAYERS
+// =========================================================================
 function mountAirspaceCard(container) {
   container.innerHTML = `
     <div class="diagram-well">
@@ -734,11 +719,11 @@ function mountAirspaceCard(container) {
         <text x="399" y="244" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5">Small Tower</text>
         <text x="598" y="244" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5">Open Country</text>
       </svg>
+
+      <div id="airspace-hud" class="canvas-hud"></div>
     </div>
 
-    <div id="airspace-inspect-card" class="focus-card"></div>
-
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">Requires NO airport permission:</span>
         ${['B', 'C', 'D', 'E', 'G'].map(cls => `<button type="button" class="choice-btn" data-ans="${cls}">Class ${cls}</button>`).join('')}
@@ -766,21 +751,17 @@ function mountAirspaceCard(container) {
       g.style.opacity = g.dataset.layer === key ? '1' : '0.72';
     });
 
-    const cardEl = document.getElementById('airspace-inspect-card');
-    cardEl.innerHTML = `
-      <div class="focus-card-top">
-        <div>
-          <span class="card-kicker">${info.kicker}</span>
-          <h3 class="focus-headline">${info.title}</h3>
-        </div>
-        <span class="chart-swatch">
-          <svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true">
-            <line x1="0" y1="4" x2="26" y2="4" stroke="${info.swatchColor}" stroke-width="2.6" stroke-dasharray="${info.swatchDash}" />
-          </svg>
-          <span>${info.swatchLabel}</span>
-        </span>
+    document.getElementById('airspace-hud').innerHTML = `
+      <div>
+        <div class="canvas-hud-primary">${info.title} · <span style="font-weight:400;color:var(--ink-secondary);">${info.kicker}</span></div>
+        <div class="canvas-hud-sub">${info.desc}</div>
       </div>
-      <p class="focus-desc">${info.desc}</p>
+      <span class="chart-swatch">
+        <svg width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+          <line x1="0" y1="4" x2="24" y2="4" stroke="${info.swatchColor}" stroke-width="2.6" stroke-dasharray="${info.swatchDash}" />
+        </svg>
+        <span>${info.swatchLabel}</span>
+      </span>
     `;
   }
 
@@ -823,9 +804,7 @@ function mountAirspaceCard(container) {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.airspace.chosen === val) {
-        btn.classList.add(val === 'G' ? 'correct' : 'wrong');
-      }
+      if (state.airspace.chosen === val) btn.classList.add(val === 'G' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('airspace-feedback');
     fb.textContent = state.airspace.feedback;
@@ -863,6 +842,9 @@ function mountAirspaceCard(container) {
   syncAirspaceQuiz();
 }
 
+// =========================================================================
+// CARD 03: FLYING OVER PEOPLE — UNIFIED IN-SCENE ANIMATION & SPECS
+// =========================================================================
 function mountPeopleCard(container) {
   function personIcon(x, y, fill = '#FFFFFF', stroke = '#181816') {
     return '<g transform="translate(' + x + ', ' + y + ')">' +
@@ -920,11 +902,12 @@ function mountPeopleCard(container) {
         <path id="people-path" d="" fill="none" stroke="#1D4ED8" stroke-width="1.8" stroke-dasharray="5 4" opacity="0.7" />
         <g id="people-drone" transform="translate(60, 92)"></g>
       </svg>
+
+      <!-- Integrated directly inside the animation frame so eyes never leave the scene -->
+      <div id="people-hud" class="canvas-hud"></div>
     </div>
 
-    <div id="people-focus-strip" class="focus-strip"></div>
-
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">NOT allowed over an open-air crowd:</span>
         <button type="button" class="choice-btn" data-ans="1">Tier 1</button>
@@ -1021,17 +1004,9 @@ function mountPeopleCard(container) {
       btn.classList.toggle('active', Number(btn.dataset.tier) === t);
     });
 
-    document.getElementById('people-focus-strip').innerHTML = `
-      <div class="focus-stat">
-        <span class="focus-stat-label">Aircraft Type</span>
-        <span class="focus-stat-value">${info.maxSpec}</span>
-        <span class="focus-stat-sub">${info.maxSub}</span>
-      </div>
-      <div class="focus-stat accent-neutral">
-        <span class="focus-stat-label">Flight Area</span>
-        <span class="focus-stat-value">${info.whereSpec}</span>
-        <span class="focus-stat-sub">${info.whereSub}</span>
-      </div>
+    document.getElementById('people-hud').innerHTML = `
+      <span class="canvas-hud-primary">${info.tab}: ${info.hudTitle}</span>
+      <span class="canvas-hud-sub">${info.hudRule}</span>
     `;
 
     startPeopleLoop();
@@ -1041,9 +1016,7 @@ function mountPeopleCard(container) {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.people.chosen === val) {
-        btn.classList.add(val === '3' ? 'correct' : 'wrong');
-      }
+      if (state.people.chosen === val) btn.classList.add(val === '3' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('people-feedback');
     fb.textContent = state.people.feedback;
@@ -1081,6 +1054,9 @@ function mountPeopleCard(container) {
   syncPeopleQuiz();
 }
 
+// =========================================================================
+// CARD 04: WEATHER REPORT (METAR) — STARTS AT FIRST TOKEN WITH STEPPER
+// =========================================================================
 function mountWeatherCard(container) {
   container.innerHTML = `
     <div class="metar-header-row">
@@ -1091,7 +1067,7 @@ function mountWeatherCard(container) {
     <div id="metar-strip" class="teletype-strip" role="group" aria-label="Clickable weather report tokens"></div>
 
     <div class="weather-split">
-      <div id="metar-focus-box" class="focus-card"></div>
+      <div id="metar-focus-box" class="editorial-readout"></div>
 
       <div class="diagram-well" style="display:flex;flex-direction:column;justify-content:center;">
         <button id="weather-toggle-btn" type="button" class="replay-btn">${PAUSE_ICON}<span>Pause</span></button>
@@ -1099,7 +1075,7 @@ function mountWeatherCard(container) {
       </div>
     </div>
 
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">Highest legal height under BKN008:</span>
         <button type="button" class="choice-btn mono" data-ans="300">300 ft</button>
@@ -1215,7 +1191,7 @@ function mountWeatherCard(container) {
     const strip = document.getElementById('metar-strip');
     strip.innerHTML = rep.tokens.map((tok, i) => {
       const isAct = i === state.weather.selectedTokenIdx;
-      const cls = ['metar-token', isAct ? 'active' : '', tok.critical ? 'is-critical' : ''].filter(Boolean).join(' ');
+      const cls = ['metar-token', isAct ? 'active' : ''].filter(Boolean).join(' ');
       return `<button type="button" class="${cls}" data-idx="${i}">${tok.code}</button>`;
     }).join('');
 
@@ -1226,39 +1202,56 @@ function mountWeatherCard(container) {
       });
     });
 
-    const tok = rep.tokens[state.weather.selectedTokenIdx] || rep.tokens[0];
+    const idx = state.weather.selectedTokenIdx;
+    const tok = rep.tokens[idx] || rep.tokens[0];
     const focusBox = document.getElementById('metar-focus-box');
-    focusBox.className = 'focus-card ' + (tok.critical ? 'is-critical' : 'is-reference');
+    focusBox.className = 'editorial-readout ' + (tok.critical ? '' : 'is-reference');
     focusBox.innerHTML = `
-      <span class="priority-pill ${tok.critical ? 'critical' : 'reference'}">
-        ${tok.critical ? 'Flight-Critical' : 'Reference Info'}
-      </span>
-      <div class="data-mono" style="font-size:0.86rem;font-weight:700;color:var(--chart-blue);">${tok.code}</div>
+      <div class="focus-card-top">
+        <span class="priority-pill ${tok.critical ? 'critical' : 'reference'}">
+          ${tok.critical ? 'Flight-Critical' : 'Exam Reference'}
+        </span>
+        <span class="mono" style="font-size:0.74rem;color:var(--ink-secondary);">${idx + 1} of ${rep.tokens.length}</span>
+      </div>
+      <div class="data-mono" style="font-size:0.9rem;font-weight:700;color:var(--chart-blue);">${tok.code}</div>
       <h3 class="focus-headline">${tok.headline}</h3>
       <p class="focus-desc">${tok.plain}</p>
+      <div class="metar-step-row">
+        <button id="metar-prev-tok" type="button" class="btn btn-subtle" ${idx === 0 ? 'disabled' : ''}>← Prev</button>
+        <button id="metar-next-tok" type="button" class="btn btn-subtle" ${idx === rep.tokens.length - 1 ? 'disabled' : ''}>Next →</button>
+      </div>
     `;
+
+    document.getElementById('metar-prev-tok').addEventListener('click', () => {
+      if (state.weather.selectedTokenIdx > 0) {
+        state.weather.selectedTokenIdx -= 1;
+        updateWeatherUI();
+      }
+    });
+    document.getElementById('metar-next-tok').addEventListener('click', () => {
+      if (state.weather.selectedTokenIdx < rep.tokens.length - 1) {
+        state.weather.selectedTokenIdx += 1;
+        updateWeatherUI();
+      }
+    });
   }
 
   function syncWeatherQuiz() {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.weather.chosen === val) {
-        btn.classList.add(val === '300' ? 'correct' : 'wrong');
-      }
+      if (state.weather.chosen === val) btn.classList.add(val === '300' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('weather-feedback');
     fb.textContent = state.weather.feedback;
     fb.className = 'feedback-note ' + state.weather.feedbackType;
     const solvedCallout = document.getElementById('w-solved-callout');
-    if (solvedCallout && state.solved.weather) {
-      solvedCallout.setAttribute('opacity', '1');
-    }
+    if (solvedCallout && state.solved.weather) solvedCallout.setAttribute('opacity', '1');
   }
 
   document.getElementById('metar-switch-btn').addEventListener('click', () => {
     state.weather.reportKey = state.weather.reportKey === 'default' ? 'lowVis' : 'default';
-    state.weather.selectedTokenIdx = state.weather.reportKey === 'default' ? 4 : 3;
+    state.weather.selectedTokenIdx = 0;
     updateWeatherUI();
     startWeatherLoop();
   });
@@ -1292,6 +1285,9 @@ function mountWeatherCard(container) {
   syncWeatherQuiz();
 }
 
+// =========================================================================
+// CARD 05: TRAFFIC PATTERN — IN-CANVAS RADIO + INTERACTIVE 5-LEG STEPPER
+// =========================================================================
 function mountTrafficCard(container) {
   container.innerHTML = `
     <div class="segmented-row cols-2" id="traffic-mode-tabs">
@@ -1312,15 +1308,15 @@ function mountTrafficCard(container) {
 
         <path id="traffic-loop-path" d="" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-dasharray="6 4" />
 
-        <text id="lbl-upwind" x="148" y="129" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">UPWIND</text>
-        <text id="lbl-crosswind" x="148" y="182" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">CROSSWIND</text>
-        <text id="lbl-downwind" x="330" y="222" text-anchor="middle" fill="#1D4ED8" font-family="Public Sans, sans-serif" font-size="10" font-weight="700">DOWNWIND</text>
-        <text id="lbl-base" x="518" y="182" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">BASE</text>
-        <text id="lbl-final" x="518" y="129" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">FINAL</text>
+        <text id="lbl-0" x="148" y="129" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">UPWIND</text>
+        <text id="lbl-1" x="148" y="182" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">CROSSWIND</text>
+        <text id="lbl-2" x="330" y="222" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="10" font-weight="700">DOWNWIND</text>
+        <text id="lbl-3" x="518" y="182" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">BASE</text>
+        <text id="lbl-4" x="518" y="129" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">FINAL</text>
 
         <g id="traffic-dir-badge">
-          <rect x="20" y="18" width="150" height="22" rx="11" fill="#EEF3FC" stroke="#1D4ED8" stroke-width="1.2" />
-          <text id="traffic-dir-text" x="95" y="32.5" text-anchor="middle" fill="#1D4ED8" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">All turns to the LEFT</text>
+          <rect x="20" y="18" width="154" height="22" rx="11" fill="#EEF3FC" stroke="#1D4ED8" stroke-width="1.2" />
+          <text id="traffic-dir-text" x="97" y="32.5" text-anchor="middle" fill="#1D4ED8" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">All turns to the LEFT</text>
         </g>
 
         <g id="traffic-plane" transform="translate(330, 126)">
@@ -1328,22 +1324,24 @@ function mountTrafficCard(container) {
           <path d="M 0 -9 L 2.2 -2 L 9 1 L 9 3 L 2.2 1.8 L 1.6 7 L 4.5 8.5 L 4.5 10 L 0 9 L -4.5 10 L -4.5 8.5 L -1.6 7 L -2.2 1.8 L -9 3 L -9 1 L -2.2 -2 Z" fill="#181816" />
         </g>
       </svg>
-    </div>
 
-    <div class="focus-strip">
-      <div class="focus-stat accent-neutral">
-        <span class="focus-stat-label">Active Pattern Leg</span>
-        <span id="traffic-leg-val" class="focus-stat-value">Upwind (Departure)</span>
-        <span id="traffic-leg-sub" class="focus-stat-sub">Climbing straight out past the runway end.</span>
-      </div>
-      <div class="focus-stat">
-        <span class="focus-stat-label">Live Radio Call (CTAF 122.8)</span>
-        <span id="traffic-radio-val" class="focus-stat-value mono" style="font-size:0.9rem;">"Skyhawk 42, departing Runway 27"</span>
-        <span class="focus-stat-sub">Listen to local CTAF calls to anticipate incoming aircraft.</span>
+      <!-- Fixed-height in-canvas CTAF radio strip -->
+      <div class="canvas-hud">
+        <span id="traffic-radio-val" class="canvas-hud-primary mono" style="font-size:0.84rem;">CTAF 122.8 · "Skyhawk 42, departing Runway 27."</span>
+        <span class="canvas-hud-sub">Tap any leg below to pause &amp; inspect</span>
       </div>
     </div>
 
-    <div class="quiz-box">
+    <div class="leg-stepper" id="traffic-stepper">
+      ${['Upwind', 'Crosswind', 'Downwind', 'Base', 'Final'].map((name, i) => `
+        <button type="button" class="leg-step" data-leg="${i}">
+          <span class="leg-step-num mono">0${i + 1}</span>
+          <span class="leg-step-name">${name}</span>
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">Default traffic pattern turns when unmarked:</span>
         <button type="button" class="choice-btn" data-ans="left">Left turns</button>
@@ -1358,10 +1356,25 @@ function mountTrafficCard(container) {
   const loopPath = document.getElementById('traffic-loop-path');
   const planeEl = document.getElementById('traffic-plane');
   const dirText = document.getElementById('traffic-dir-text');
-  const legVal = document.getElementById('traffic-leg-val');
-  const legSub = document.getElementById('traffic-leg-sub');
   const radioVal = document.getElementById('traffic-radio-val');
+  const stepBtns = container.querySelectorAll('.leg-step');
   let trafficLoop = null;
+  let currentLegs = [];
+
+  function applyTrafficFrame(legIdx, localP) {
+    const leg = currentLegs[legIdx];
+    if (!leg) return;
+    const x = leg.x1 + (leg.x2 - leg.x1) * localP;
+    const y = leg.y1 + (leg.y2 - leg.y1) * localP;
+    planeEl.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${leg.rot})`);
+    radioVal.textContent = 'CTAF 122.8 · ' + leg.radio;
+
+    stepBtns.forEach((b, i) => b.classList.toggle('is-active', i === legIdx));
+    for (let i = 0; i < 5; i++) {
+      const lbl = document.getElementById('lbl-' + i);
+      if (lbl) lbl.setAttribute('fill', i === legIdx ? '#1D4ED8' : '#5C5A54');
+    }
+  }
 
   function startTrafficLoop() {
     const isLeft = state.traffic.direction === 'left';
@@ -1377,71 +1390,46 @@ function mountTrafficCard(container) {
     dirText.textContent = isLeft ? 'All turns to the LEFT' : 'Special RP 27 · RIGHT turns';
     loopPath.setAttribute('d', `M 420 126 L 146 126 L 146 ${sideY} L 516 ${sideY} L 516 126 Z`);
 
-    document.getElementById('lbl-crosswind').setAttribute('y', midY);
-    document.getElementById('lbl-downwind').setAttribute('y', labelY);
-    document.getElementById('lbl-base').setAttribute('y', midY);
+    document.getElementById('lbl-1').setAttribute('y', midY);
+    document.getElementById('lbl-2').setAttribute('y', labelY);
+    document.getElementById('lbl-3').setAttribute('y', midY);
 
-    const legs = [
-      {
-        name: 'Upwind (Departure)',
-        sub: 'Climbing straight ahead from Runway 27.',
-        radio: '"Skyhawk 42, departing Runway 27."',
-        x1: 350, y1: 126, x2: 146, y2: 126, rot: -90, dur: 0.20
-      },
-      {
-        name: 'Crosswind Leg',
-        sub: `90° ${turnWord} turn away from the runway.`,
-        radio: `"Skyhawk 42, turning ${turnWord} crosswind, 27."`,
-        x1: 146, y1: 126, x2: 146, y2: sideY, rot: isLeft ? 180 : 0, dur: 0.14
-      },
-      {
-        name: 'Downwind Leg',
-        sub: 'Flying parallel to the runway in the opposite direction.',
-        radio: `"Skyhawk 42, ${turnWord} downwind, Runway 27."`,
-        x1: 146, y1: sideY, x2: 516, y2: sideY, rot: 90, dur: 0.30
-      },
-      {
-        name: 'Base Leg',
-        sub: `Descending on a 90° ${turnWord} turn toward final approach.`,
-        radio: `"Skyhawk 42, turning ${turnWord} base, Runway 27."`,
-        x1: 516, y1: sideY, x2: 516, y2: 126, rot: isLeft ? 0 : 180, dur: 0.14
-      },
-      {
-        name: 'Final Approach',
-        sub: 'Lined up straight with Runway 27 for landing.',
-        radio: '"Skyhawk 42, final Runway 27, full stop."',
-        x1: 516, y1: 126, x2: 350, y2: 126, rot: -90, dur: 0.22
-      }
+    currentLegs = [
+      { radio: '"Skyhawk 42, departing Runway 27."', x1: 350, y1: 126, x2: 146, y2: 126, rot: -90, dur: 0.20 },
+      { radio: `"Skyhawk 42, turning ${turnWord} crosswind, 27."`, x1: 146, y1: 126, x2: 146, y2: sideY, rot: isLeft ? 180 : 0, dur: 0.14 },
+      { radio: `"Skyhawk 42, ${turnWord} downwind, Runway 27."`, x1: 146, y1: sideY, x2: 516, y2: sideY, rot: 90, dur: 0.30 },
+      { radio: `"Skyhawk 42, turning ${turnWord} base, Runway 27."`, x1: 516, y1: sideY, x2: 516, y2: 126, rot: isLeft ? 0 : 180, dur: 0.14 },
+      { radio: '"Skyhawk 42, final Runway 27, full stop."', x1: 516, y1: 126, x2: 350, y2: 126, rot: -90, dur: 0.22 }
     ];
 
     trafficLoop = createLoopAnimation(6200, 900, t => {
       let acc = 0;
-      let activeLeg = legs[legs.length - 1];
+      let idx = currentLegs.length - 1;
       let localP = 1;
-      for (const leg of legs) {
-        if (t <= acc + leg.dur) {
-          activeLeg = leg;
-          localP = (t - acc) / leg.dur;
+      for (let i = 0; i < currentLegs.length; i++) {
+        if (t <= acc + currentLegs[i].dur) {
+          idx = i;
+          localP = (t - acc) / currentLegs[i].dur;
           break;
         }
-        acc += leg.dur;
+        acc += currentLegs[i].dur;
       }
-      const x = activeLeg.x1 + (activeLeg.x2 - activeLeg.x1) * localP;
-      const y = activeLeg.y1 + (activeLeg.y2 - activeLeg.y1) * localP;
-      planeEl.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${activeLeg.rot})`);
-      legVal.textContent = activeLeg.name;
-      legSub.textContent = activeLeg.sub;
-      radioVal.textContent = activeLeg.radio;
+      applyTrafficFrame(idx, localP);
     }, toggleBtn);
   }
+
+  stepBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (trafficLoop) trafficLoop.pause();
+      applyTrafficFrame(Number(btn.dataset.leg), 0.5);
+    });
+  });
 
   function syncTrafficQuiz() {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.traffic.chosen === val) {
-        btn.classList.add(val === 'left' ? 'correct' : 'wrong');
-      }
+      if (state.traffic.chosen === val) btn.classList.add(val === 'left' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('traffic-feedback');
     fb.textContent = state.traffic.feedback;
@@ -1477,73 +1465,75 @@ function mountTrafficCard(container) {
   syncTrafficQuiz();
 }
 
+// =========================================================================
+// CARD 06: REMOTE ID — ONE QUESTION, ONE UNIFIED INTERACTIVE ANSWER
+// =========================================================================
 function mountRemoteIdCard(container) {
   container.innerHTML = `
-    <div class="switchboard-grid" id="rid-switches">
-      <button type="button" class="toggle-tile" data-key="registered">
-        <span class="toggle-tile-state" id="sw-reg-state">YES</span>
-        <span class="toggle-tile-label">Registered / ≥ 0.55 lb (or Part 107)</span>
-      </button>
-      <button type="button" class="toggle-tile" data-key="standardRid">
-        <span class="toggle-tile-state" id="sw-std-state">NO</span>
-        <span class="toggle-tile-label">Built-in Standard Remote ID</span>
-      </button>
-      <button type="button" class="toggle-tile" data-key="inFria">
-        <span class="toggle-tile-state" id="sw-fria-state">NO</span>
-        <span class="toggle-tile-label">Inside an FAA-Approved FRIA</span>
-      </button>
-    </div>
-
     <div class="diagram-well">
       <button id="rid-toggle-btn" type="button" class="replay-btn">${PAUSE_ICON}<span>Pause</span></button>
-      <svg id="rid-svg" viewBox="0 0 660 220" role="img" aria-label="Animated Remote ID broadcast and FRIA boundary diagram">
-        <g id="rid-fria-zone" opacity="0">
-          <rect x="44" y="34" width="572" height="154" rx="14" fill="#EEF6F1" stroke="#1E6B45" stroke-width="1.8" stroke-dasharray="6 4" />
-          <text x="330" y="54" text-anchor="middle" fill="#1E6B45" font-family="Public Sans, sans-serif" font-size="10.5" font-weight="700">FAA-RECOGNIZED IDENTIFICATION AREA (FRIA)</text>
-          <text x="330" y="176" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5">Keep drone within visual line of sight inside boundary</text>
-        </g>
+      <svg id="rid-svg" viewBox="0 0 660 220" role="img" aria-label="Animated Remote ID compliance check for a 1.2 lb drone outside a FRIA">
+        <!-- Scenario Setup Tag inside Canvas -->
+        <rect x="20" y="16" width="286" height="22" rx="11" fill="#FFFFFF" stroke="#DDD8CC" stroke-width="1.2" />
+        <text x="163" y="30.5" text-anchor="middle" fill="#5B5852" font-family="Courier Prime, monospace" font-size="9.5" font-weight="700">1.2 lb · Outside FRIA · No Built-In ID</text>
 
-        <line x1="36" y1="194" x2="624" y2="194" stroke="#181816" stroke-width="1.5" />
+        <line x1="36" y1="190" x2="624" y2="190" stroke="#181816" stroke-width="1.5" />
 
-        <g transform="translate(132, 194)">
+        <!-- Pilot -->
+        <g transform="translate(132, 190)">
           <circle cx="0" cy="-34" r="7" fill="#FFFFFF" stroke="#181816" stroke-width="1.5" />
           <path d="M -11 -16 C -11 -24, 11 -24, 11 -16 L 11 0 L -11 0 Z" fill="#FFFFFF" stroke="#181816" stroke-width="1.5" />
-          <text x="0" y="15" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="600">Pilot (VLOS)</text>
+          <text x="0" y="16" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="600">Pilot (VLOS)</text>
         </g>
 
-        <g id="rid-receiver" transform="translate(534, 194)">
+        <!-- Receiver -->
+        <g transform="translate(534, 190)">
           <rect x="-11" y="-34" width="22" height="34" rx="4" fill="#FFFFFF" stroke="#181816" stroke-width="1.5" />
           <rect x="-7" y="-28" width="14" height="20" rx="1.5" fill="#EEF3FC" />
-          <text x="0" y="15" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="600">ID Receiver</text>
+          <text x="0" y="16" text-anchor="middle" fill="#5C5A54" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="600">ID Receiver</text>
         </g>
 
-        <g id="rid-waves">
-          <circle id="rid-w1" cx="330" cy="96" r="20" fill="none" stroke="#1D4ED8" stroke-width="1.6" />
-          <circle id="rid-w2" cx="330" cy="96" r="40" fill="none" stroke="#1D4ED8" stroke-width="1.2" />
-          <line id="rid-link" x1="330" y1="96" x2="524" y2="170" stroke="#1D4ED8" stroke-width="1.4" stroke-dasharray="4 4" />
+        <!-- Active Broadcast Waves (only active when Module is attached) -->
+        <g id="rid-waves" opacity="0">
+          <circle id="rid-w1" cx="330" cy="96" r="20" fill="none" stroke="#1E6B45" stroke-width="1.8" />
+          <circle id="rid-w2" cx="330" cy="96" r="40" fill="none" stroke="#1E6B45" stroke-width="1.3" />
+          <line id="rid-link" x1="330" y1="96" x2="524" y2="168" stroke="#1E6B45" stroke-width="1.5" stroke-dasharray="4 4" />
         </g>
 
-        <line id="rid-vlos" x1="142" y1="162" x2="314" y2="100" stroke="#5C5A54" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.65" />
+        <!-- Missing Signal Indicator (when un-answered or wrong choice) -->
+        <g id="rid-nosignal" opacity="1">
+          <line x1="358" y1="104" x2="514" y2="164" stroke="#C2BCB0" stroke-width="1.4" stroke-dasharray="4 5" />
+          <rect x="394" y="120" width="96" height="18" rx="9" fill="#FFFFFF" stroke="#C2BCB0" stroke-width="1" />
+          <text id="rid-nosig-txt" x="442" y="132" text-anchor="middle" fill="#5B5852" font-family="Courier Prime, monospace" font-size="9" font-weight="700">NO ID SIGNAL</text>
+        </g>
 
+        <!-- Visual Line of Sight -->
+        <line id="rid-vlos" x1="142" y1="158" x2="314" y2="100" stroke="#5C5A54" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.6" />
+
+        <!-- Drone + Attachable Broadcast Module -->
         <g id="rid-drone" transform="translate(330, 96)">
           <line x1="-22" y1="-2" x2="22" y2="-2" stroke="#181816" stroke-width="2.4" stroke-linecap="round" />
           <line x1="-26" y1="-8" x2="-14" y2="-8" stroke="#181816" stroke-width="1.8" stroke-linecap="round" />
           <line x1="14" y1="-8" x2="26" y2="-8" stroke="#181816" stroke-width="1.8" stroke-linecap="round" />
           <rect x="-9" y="-5" width="18" height="9" rx="2.5" fill="#181816" />
+
           <g id="rid-module-pod" opacity="0">
-            <rect x="-7" y="-14" width="14" height="7" rx="2" fill="#EEF3FC" stroke="#1D4ED8" stroke-width="1.5" />
-            <text x="0" y="-20" text-anchor="middle" fill="#1D4ED8" font-family="Public Sans, sans-serif" font-size="9" font-weight="700">+ Broadcast Module</text>
+            <rect x="-8" y="-14" width="16" height="7" rx="2" fill="#EAF3EE" stroke="#1E6B45" stroke-width="1.6" />
+            <text x="0" y="-20" text-anchor="middle" fill="#1E6B45" font-family="Public Sans, sans-serif" font-size="9.5" font-weight="700">+ Broadcast Module</text>
           </g>
-          <text id="rid-badge-txt" x="0" y="22" text-anchor="middle" fill="#181816" font-family="Courier Prime, monospace" font-size="10" font-weight="700"></text>
+          <text id="rid-badge-txt" x="0" y="22" text-anchor="middle" fill="#181816" font-family="Courier Prime, monospace" font-size="10" font-weight="700">WAITING FOR ID SOLUTION</text>
         </g>
       </svg>
+
+      <div id="rid-hud" class="canvas-hud">
+        <span class="canvas-hud-primary">No Remote ID signal detected</span>
+        <span class="canvas-hud-sub">Select a compliance option below to see how the drone responds.</span>
+      </div>
     </div>
 
-    <div id="rid-status-card" class="focus-card"></div>
-
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
-        <span class="quiz-label">1.2 lb drone outside a FRIA with NO built-in Remote ID:</span>
+        <span class="quiz-label">What makes this flight legal?</span>
         <button type="button" class="choice-btn" data-ans="module">Attach a Broadcast Module (VLOS only)</button>
         <button type="button" class="choice-btn" data-ans="low">Fly under 200 ft</button>
         <button type="button" class="choice-btn" data-ans="none">Nothing — Remote ID is optional</button>
@@ -1553,90 +1543,68 @@ function mountRemoteIdCard(container) {
   `;
 
   const toggleBtn = document.getElementById('rid-toggle-btn');
-  const friaZone = document.getElementById('rid-fria-zone');
   const wavesGroup = document.getElementById('rid-waves');
+  const noSignal = document.getElementById('rid-nosignal');
+  const noSigTxt = document.getElementById('rid-nosig-txt');
   const w1 = document.getElementById('rid-w1');
   const w2 = document.getElementById('rid-w2');
   const link = document.getElementById('rid-link');
   const modulePod = document.getElementById('rid-module-pod');
   const badgeTxt = document.getElementById('rid-badge-txt');
   const droneEl = document.getElementById('rid-drone');
-  let ridLoop = null;
+  const ridHud = document.getElementById('rid-hud');
 
-  function getRidMode() {
-    const { registered, standardRid, inFria } = state.remoteid;
-    if (!registered) {
-      return {
-        kicker: 'Recreational Micro-Drone Exception',
-        headline: 'No Remote ID Required',
-        desc: 'Purely recreational drones under 0.55 lb (250 g) do not require registration or Remote ID. (Note: any Part 107 commercial flight requires registration and Remote ID regardless of weight.)',
-        broadcasts: false,
-        showModule: false,
-        showFria: false,
-        badge: 'EXEMPT (<0.55 lb Rec)'
-      };
-    }
-    if (standardRid) {
-      return {
-        kicker: 'Built-In Standard Remote ID',
-        headline: 'Cleared to Fly Nationwide',
-        desc: 'Broadcasts live drone location, altitude, and control station position straight from the aircraft.',
-        broadcasts: true,
-        showModule: false,
-        showFria: inFria,
-        badge: 'STANDARD ID BROADCAST'
-      };
-    }
-    if (inFria) {
-      return {
-        kicker: 'FRIA Zone',
-        headline: 'Cleared Inside FRIA Only',
-        desc: 'Inside an FAA-Recognized Identification Area, you can fly without Remote ID as long as both pilot and drone stay within visual line of sight.',
-        broadcasts: false,
-        showModule: false,
-        showFria: true,
-        badge: 'FRIA · NO BROADCAST NEEDED'
-      };
-    }
-    return {
-      kicker: 'No Built-In ID · Outside FRIA',
-      headline: 'External Broadcast Module Needed',
-      desc: 'Attach an FAA-compliant Remote ID Broadcast Module to the drone and keep the flight strictly within visual line of sight (VLOS).',
-      broadcasts: true,
-      showModule: true,
-      showFria: false,
-      badge: 'MODULE · VLOS ONLY'
-    };
-  }
+  function syncRidVisual() {
+    const chosen = state.remoteid.chosen;
+    const isLegal = chosen === 'module';
+    wavesGroup.setAttribute('opacity', isLegal ? '1' : '0');
+    modulePod.setAttribute('opacity', isLegal ? '1' : '0');
+    noSignal.setAttribute('opacity', isLegal ? '0' : '1');
 
-  function updateRidUI() {
-    const { registered, standardRid, inFria } = state.remoteid;
-    const map = { registered, standardRid, inFria };
-    container.querySelectorAll('.toggle-tile').forEach(btn => {
-      const k = btn.dataset.key;
-      const on = Boolean(map[k]);
-      btn.classList.toggle('is-on', on);
-      btn.querySelector('.toggle-tile-state').textContent = on ? 'YES' : 'NO';
+    if (isLegal) {
+      badgeTxt.textContent = 'BROADCASTING · VLOS ONLY';
+      badgeTxt.setAttribute('fill', '#1E6B45');
+      ridHud.innerHTML = `
+        <span class="canvas-hud-primary" style="color:var(--pine-green);">Broadcast Module Active — Legal to Fly</span>
+        <span class="canvas-hud-sub">Broadcasts location &amp; takeoff point; pilot must keep visual line of sight.</span>
+      `;
+    } else if (chosen === 'low') {
+      badgeTxt.textContent = 'STILL UNIDENTIFIED (150 ft)';
+      badgeTxt.setAttribute('fill', '#C0292B');
+      noSigTxt.textContent = 'NO ID SIGNAL';
+      ridHud.innerHTML = `
+        <span class="canvas-hud-primary" style="color:var(--signal-red);">Altitude does not exempt Remote ID</span>
+        <span class="canvas-hud-sub">Even at 50 ft or 150 ft, registered drones outside a FRIA must broadcast ID.</span>
+      `;
+    } else if (chosen === 'none') {
+      badgeTxt.textContent = 'NON-COMPLIANT';
+      badgeTxt.setAttribute('fill', '#C0292B');
+      noSigTxt.textContent = 'ID REQUIRED';
+      ridHud.innerHTML = `
+        <span class="canvas-hud-primary" style="color:var(--signal-red);">Remote ID is mandatory for registered drones</span>
+        <span class="canvas-hud-sub">Only recreational micro-drones under 0.55 lb or flights inside a FRIA are exempt.</span>
+      `;
+    } else {
+      badgeTxt.textContent = 'NO ID BROADCAST';
+      badgeTxt.setAttribute('fill', '#181816');
+      noSigTxt.textContent = 'NO ID SIGNAL';
+    }
+
+    container.querySelectorAll('.choice-btn').forEach(btn => {
+      const val = btn.dataset.ans;
+      btn.classList.remove('correct', 'wrong');
+      if (chosen === val) btn.classList.add(val === 'module' ? 'correct' : 'wrong');
     });
-
-    const info = getRidMode();
-    friaZone.setAttribute('opacity', info.showFria ? '1' : '0');
-    modulePod.setAttribute('opacity', info.showModule ? '1' : '0');
-    wavesGroup.setAttribute('opacity', info.broadcasts ? '1' : '0');
-    badgeTxt.textContent = info.badge;
-
-    document.getElementById('rid-status-card').innerHTML = `
-      <span class="card-kicker">${info.kicker}</span>
-      <h3 class="focus-headline">${info.headline}</h3>
-      <p class="focus-desc">${info.desc}</p>
-    `;
+    const fb = document.getElementById('rid-feedback');
+    fb.textContent = state.remoteid.feedback;
+    fb.className = 'feedback-note ' + state.remoteid.feedbackType;
   }
 
-  ridLoop = createLoopAnimation(3200, 600, t => {
-    const info = getRidMode();
-    const hoverY = 96 + Math.sin(t * Math.PI * 2) * 6;
+  const ridLoop = createLoopAnimation(3000, 500, t => {
+    const baseHover = state.remoteid.chosen === 'low' ? 128 : 96;
+    const hoverY = baseHover + Math.sin(t * Math.PI * 2) * 5;
     droneEl.setAttribute('transform', `translate(330, ${hoverY.toFixed(1)})`);
-    if (info.broadcasts) {
+    if (state.remoteid.chosen === 'module') {
       const p1 = (t * 2) % 1;
       const p2 = (t * 2 + 0.5) % 1;
       w1.setAttribute('cy', hoverY.toFixed(1));
@@ -1649,49 +1617,30 @@ function mountRemoteIdCard(container) {
     }
   }, toggleBtn);
 
-  function syncRidQuiz() {
-    container.querySelectorAll('.choice-btn').forEach(btn => {
-      const val = btn.dataset.ans;
-      btn.classList.remove('correct', 'wrong');
-      if (state.remoteid.chosen === val) {
-        btn.classList.add(val === 'module' ? 'correct' : 'wrong');
-      }
-    });
-    const fb = document.getElementById('rid-feedback');
-    fb.textContent = state.remoteid.feedback;
-    fb.className = 'feedback-note ' + state.remoteid.feedbackType;
-  }
-
-  container.querySelectorAll('.toggle-tile').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const k = btn.dataset.key;
-      state.remoteid[k] = !state.remoteid[k];
-      updateRidUI();
-    });
-  });
-
-  toggleBtn.addEventListener('click', () => { if (ridLoop) ridLoop.toggle(); });
+  toggleBtn.addEventListener('click', () => ridLoop.toggle());
 
   container.querySelectorAll('.choice-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const ans = btn.dataset.ans;
       state.remoteid.chosen = ans;
       if (ans === 'module') {
-        state.remoteid.feedback = 'Correct — an attachable Remote ID Broadcast Module makes the flight legal within visual line of sight (VLOS).';
+        state.remoteid.feedback = 'Correct — attaching a Remote ID Broadcast Module makes the flight legal within visual line of sight (VLOS).';
         state.remoteid.feedbackType = 'ok';
         markSolved('remoteid');
       } else {
-        state.remoteid.feedback = 'Not quite. Registered drones outside a FRIA without built-in Remote ID must carry an external Broadcast Module (VLOS only).';
+        state.remoteid.feedback = 'Not quite — see how the drone stays un-identified in the diagram. Try the Broadcast Module.';
         state.remoteid.feedbackType = 'err';
       }
-      syncRidQuiz();
+      syncRidVisual();
     });
   });
 
-  updateRidUI();
-  syncRidQuiz();
+  syncRidVisual();
 }
 
+// =========================================================================
+// CARD 07: NIGHT FLYING & 30-MINUTE CIVIL TWILIGHT
+// =========================================================================
 function mountNightCard(container) {
   container.innerHTML = `
     <div class="diagram-well">
@@ -1733,22 +1682,14 @@ function mountNightCard(container) {
 
         <line x1="24" y1="172" x2="636" y2="172" stroke="#181816" stroke-width="1.5" />
       </svg>
-    </div>
 
-    <div class="focus-strip">
-      <div class="focus-stat accent-neutral">
-        <span class="focus-stat-label">Current Lighting Window</span>
-        <span id="night-phase-val" class="focus-stat-value">Daylight</span>
-        <span id="night-phase-sub" class="focus-stat-sub">Standard daytime visual rules apply.</span>
-      </div>
-      <div class="focus-stat">
-        <span class="focus-stat-label">Required Equipment</span>
-        <span id="night-equip-val" class="focus-stat-value">No strobe required yet</span>
-        <span class="focus-stat-sub">Night flights also require passing Part 107 night training.</span>
+      <div class="canvas-hud">
+        <span id="night-phase-val" class="canvas-hud-primary">Daylight</span>
+        <span id="night-equip-val" class="canvas-hud-sub">Anti-collision light optional until sunset</span>
       </div>
     </div>
 
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">Minimum visibility distance for anti-collision lights:</span>
         <button type="button" class="choice-btn mono" data-ans="1">1 statute mile</button>
@@ -1766,7 +1707,6 @@ function mountNightCard(container) {
   const flashRing = document.getElementById('night-flash-ring');
   const beamEl = document.getElementById('night-beam');
   const phaseVal = document.getElementById('night-phase-val');
-  const phaseSub = document.getElementById('night-phase-sub');
   const equipVal = document.getElementById('night-equip-val');
 
   const nightLoop = createLoopAnimation(4600, 1400, t => {
@@ -1780,7 +1720,6 @@ function mountNightCard(container) {
       strobeGroup.setAttribute('opacity', '0');
       ledEl.setAttribute('fill', '#FFFFFF');
       phaseVal.textContent = 'Daylight';
-      phaseSub.textContent = 'Standard daytime visibility and cloud rules apply.';
       equipVal.textContent = 'Anti-collision light optional';
     } else {
       const pulse = (t * 7) % 1;
@@ -1794,11 +1733,9 @@ function mountNightCard(container) {
 
       if (!inNight) {
         phaseVal.textContent = 'Civil Twilight (30 min after sunset)';
-        phaseSub.textContent = 'Same lighting rule applies 30 min before sunrise and 30 min after sunset.';
         equipVal.textContent = 'Flashing anti-collision strobe ON';
       } else {
         phaseVal.textContent = 'Full Night Operations';
-        phaseSub.textContent = 'Strobe must stay on and visible across the full ruler range.';
         equipVal.textContent = 'Strobe ON + Part 107 night training';
       }
     }
@@ -1808,9 +1745,7 @@ function mountNightCard(container) {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.night.chosen === val) {
-        btn.classList.add(val === '3' ? 'correct' : 'wrong');
-      }
+      if (state.night.chosen === val) btn.classList.add(val === '3' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('night-feedback');
     fb.textContent = state.night.feedback;
@@ -1838,6 +1773,9 @@ function mountNightCard(container) {
   syncNightQuiz();
 }
 
+// =========================================================================
+// CARD 08: SECTIONAL CHART TRAPS — DASHED VS. FADED MAGENTA
+// =========================================================================
 function mountChartCard(container) {
   container.innerHTML = `
     <div class="segmented-row cols-2" id="chart-zone-tabs">
@@ -1885,11 +1823,11 @@ function mountChartCard(container) {
           <line x1="342" y1="70" x2="638" y2="70" stroke="#181816" stroke-width="1.6" />
         </g>
       </svg>
+
+      <div id="chart-hud" class="canvas-hud"></div>
     </div>
 
-    <div id="chart-focus-card" class="focus-card"></div>
-
-    <div class="quiz-box">
+    <div class="quiz-section">
       <div class="quiz-row">
         <span class="quiz-label">Starts at the ground (0 ft) and requires airport permission:</span>
         <button type="button" class="choice-btn" data-ans="dashed">Dashed magenta ring</button>
@@ -1908,14 +1846,12 @@ function mountChartCard(container) {
 
   const CHART_INFO = {
     dashed: {
-      kicker: 'Class E Surface Area',
-      headline: 'Dashed Magenta Ring',
-      desc: 'Controlled airspace touches the ground (0 ft) around this airport. Even a 50 ft takeoff inside the dashed ring requires prior ATC / LAANC permission.'
+      title: 'Dashed Magenta Ring · Surface Class E (0 ft)',
+      desc: 'Controlled airspace touches the ground — even a 50 ft takeoff requires ATC / LAANC permission.'
     },
     faded: {
-      kicker: 'Class E Transition Area (700 ft Floor)',
-      headline: 'Faded Magenta Shading',
-      desc: 'Controlled airspace begins 700 ft above ground. Everything underneath — including the standard 0–400 ft drone layer — remains uncontrolled Class G.'
+      title: 'Faded Magenta Shading · 700 ft Class E Floor',
+      desc: 'Controlled airspace begins at 700 ft AGL, leaving the 0–400 ft drone layer open Class G.'
     }
   };
 
@@ -1925,12 +1861,11 @@ function mountChartCard(container) {
     container.querySelectorAll('.seg-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.zone === z);
     });
-    leftPanel.style.opacity = z === 'dashed' ? '1' : '0.62';
-    rightPanel.style.opacity = z === 'faded' ? '1' : '0.62';
-    document.getElementById('chart-focus-card').innerHTML = `
-      <span class="card-kicker">${info.kicker}</span>
-      <h3 class="focus-headline">${info.headline}</h3>
-      <p class="focus-desc">${info.desc}</p>
+    leftPanel.style.opacity = z === 'dashed' ? '1' : '0.6';
+    rightPanel.style.opacity = z === 'faded' ? '1' : '0.6';
+    document.getElementById('chart-hud').innerHTML = `
+      <span class="canvas-hud-primary">${info.title}</span>
+      <span class="canvas-hud-sub">${info.desc}</span>
     `;
   }
 
@@ -1945,9 +1880,7 @@ function mountChartCard(container) {
     container.querySelectorAll('.choice-btn').forEach(btn => {
       const val = btn.dataset.ans;
       btn.classList.remove('correct', 'wrong');
-      if (state.chart.chosen === val) {
-        btn.classList.add(val === 'dashed' ? 'correct' : 'wrong');
-      }
+      if (state.chart.chosen === val) btn.classList.add(val === 'dashed' ? 'correct' : 'wrong');
     });
     const fb = document.getElementById('chart-feedback');
     fb.textContent = state.chart.feedback;
@@ -1988,6 +1921,9 @@ function mountChartCard(container) {
   syncChartQuiz();
 }
 
+// =========================================================================
+// FOOTER, RESET DECK, KEYBOARD & MOBILE SWIPE NAVIGATION
+// =========================================================================
 document.getElementById('reset-deck-btn').addEventListener('click', () => {
   Object.keys(state.solved).forEach(k => { state.solved[k] = false; state.revealed[k] = false; });
   ['halo', 'airspace', 'people', 'weather', 'traffic', 'remoteid', 'night', 'chart'].forEach(k => {
