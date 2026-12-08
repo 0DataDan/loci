@@ -4,7 +4,7 @@
 const MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
 const SYSTEM_PROMPT = `You are the curriculum compiler for LOCI, a visual certification exam-prep app.
-Your job is to read messy raw study notes, course transcripts, or study guides and distill them into the exact requested number of high-value, testable visual concept cards spanning the ENTIRE document (beginning, middle, and end — do not stop after the first section).
+Your job is to read messy raw study notes, course transcripts, or study guides and distill them into UP TO the requested target number of high-value, testable visual concept cards spanning the ENTIRE provided section. NEVER pad, stretch, or repeat concepts just to hit a target number—if the text only contains 2 or 3 genuinely distinct rules, return only those 2 or 3 cards.
 
 CRITICAL RULES:
 1. IGNORE conversational filler, transitions, and rhetorical questions (e.g., "As you start working with AI...", "So what are those differences?", "Welcome to module 1"). Extract ONLY real, testable concepts, rules, distinctions, frameworks, limits, and workflows.
@@ -146,11 +146,22 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please provide a deck title and at least a paragraph of study notes.' });
     }
 
-    const targetCount = Math.max(4, Math.min(16, Number(body.targetCount) || 10));
-    const trimmedNotes = notes.slice(0, 45000);
+    const targetCount = Math.max(1, Math.min(16, Number(body.targetCount) || 8));
+    const sectionIndex = Number(body.sectionIndex) || 1;
+    const totalSections = Number(body.totalSections) || 1;
+    const existingTitles = Array.isArray(body.existingTitles)
+      ? body.existingTitles.map(t => String(t).trim()).filter(Boolean).slice(0, 24)
+      : [];
+    const trimmedNotes = notes.slice(0, 28000);
+    const sectionNote = totalSections > 1
+      ? `\nSection: ${sectionIndex} of ${totalSections} (extract only NEW concepts from this section).`
+      : '';
+    const avoidNote = existingTitles.length
+      ? `\nAlready covered in earlier sections (DO NOT repeat these): ${existingTitles.join('; ')}.`
+      : '';
 
     const userPrompt = `Deck Title: ${title}
-Target Card Count: Generate ${targetCount} distinct cards evenly covering the entire notes below.
+Target Card Count: Generate up to ${targetCount} distinct cards (fewer if the notes are brief—never pad or repeat).${sectionNote}${avoidNote}
 
 Study Notes / Transcript:
 """

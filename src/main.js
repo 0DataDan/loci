@@ -332,7 +332,11 @@ const state = {
 function saveCustomDecks() {
   try {
     localStorage.setItem(CUSTOM_DECKS_KEY, JSON.stringify(state.customDecks));
-  } catch {}
+    return true;
+  } catch (err) {
+    console.error('Storage quota exceeded:', err);
+    return false;
+  }
 }
 
 function loadProgress() {
@@ -2529,15 +2533,84 @@ document.querySelectorAll('.modal-backdrop').forEach(bg => {
   });
 });
 
+const MAX_CHUNK_CHARS = 24000;
+const MAX_CHUNKS = 4;
+
+function countWords(text) {
+  const m = String(text || '').trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
+
+function estimateAutoCardCount(words) {
+  if (words < 80) return 2;
+  return Math.max(3, Math.min(15, Math.round(words / 180)));
+}
+
+function splitNotesIntoChunks(rawText) {
+  const clean = String(rawText || '').trim();
+  if (clean.length <= MAX_CHUNK_CHARS) return { chunks: [clean], truncated: false };
+
+  const paragraphs = clean.split(/\n\s*\n+/);
+  const chunks = [];
+  let current = '';
+
+  for (const para of paragraphs) {
+    if (chunks.length >= MAX_CHUNKS) break;
+    if ((current + '\n\n' + para).length <= MAX_CHUNK_CHARS) {
+      current = current ? current + '\n\n' + para : para;
+    } else {
+      if (current) chunks.push(current);
+      if (chunks.length >= MAX_CHUNKS) {
+        current = '';
+        break;
+      }
+      current = para.length > MAX_CHUNK_CHARS ? para.slice(0, MAX_CHUNK_CHARS) : para;
+    }
+  }
+  if (current && chunks.length < MAX_CHUNKS) chunks.push(current);
+
+  const totalUsed = chunks.reduce((acc, c) => acc + c.length, 0);
+  return { chunks, truncated: totalUsed < clean.length - 500 };
+}
+
+function updateBuilderMeter() {
+  const notesEl = document.getElementById('builder-notes');
+  const countEl = document.getElementById('builder-count');
+  const meterEl = document.getElementById('builder-meter');
+  if (!notesEl || !meterEl) return;
+
+  const text = notesEl.value.trim();
+  const words = countWords(text);
+  if (!words) {
+    meterEl.className = 'builder-meter mono';
+    meterEl.textContent = 'Paste notes to see estimated card count.';
+    return;
+  }
+
+  const { chunks, truncated } = splitNotesIntoChunks(text);
+  const depthVal = countEl ? countEl.value : 'auto';
+  const est = depthVal === 'auto' ? estimateAutoCardCount(words) : Number(depthVal);
+  const sectionLabel = chunks.length > 1 ? ` · ${chunks.length} sections` : '';
+  const truncLabel = truncated ? ' · Large guide: covers first ~96k chars' : '';
+
+  meterEl.className = truncated ? 'builder-meter mono is-warn' : 'builder-meter mono';
+  meterEl.textContent = `${words.toLocaleString()} words · Up to ${est} cards${sectionLabel}${truncLabel}`;
+}
+
+document.getElementById('builder-notes').addEventListener('input', updateBuilderMeter);
+document.getElementById('builder-count').addEventListener('change', updateBuilderMeter);
+
 document.getElementById('load-sample-notes-btn').addEventListener('click', () => {
   document.getElementById('builder-title').value = SAMPLE_CERT_TITLE;
   document.getElementById('builder-notes').value = SAMPLE_CERT_NOTES;
+  updateBuilderMeter();
 });
 
 document.getElementById('create-deck-form').addEventListener('submit', async e => {
   e.preventDefault();
   const titleInput = document.getElementById('builder-title');
   const notesInput = document.getElementById('builder-notes');
+  const countSelect = document.getElementById('builder-count');
   const statusEl = document.getElementById('builder-status');
   const submitBtn = document.getElementById('builder-submit-btn');
   const title = titleInput.value.trim();
@@ -2550,26 +2623,84 @@ document.getElementById('create-deck-form').addEventListener('submit', async e =
     return;
   }
 
+  const words = countWords(notes);
+  const { chunks } = splitNotesIntoChunks(notes);
+  const depthVal = countSelect ? countSelect.value : 'auto';
+  const totalTarget = depthVal === 'auto' ? estimateAutoCardCount(words) : Number(depthVal);
+
   submitBtn.disabled = true;
-  submitBtn.textContent = 'Analyzing notes…';
+  submitBtn.textContent = 'Compiling…';
   statusEl.hidden = false;
   statusEl.className = 'builder-status';
-  statusEl.textContent = 'Extracting testable concepts and mapping them to visual templates (takes ~5–10 sec)…';
 
   try {
-    const res = await fetch('/api/compile-deck', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, notes, targetCount: Number(document.getElementById('builder-count')?.value || 10) })
-    });
-    const payload = await res.json().catch(() => ({}));
-    if (!res.ok || !payload.deck) {
-      throw new Error(payload.error || 'Could not compile notes right now.');
+    const collectedCards = [];
+    const seenKeys = new Set();
+    let lastError = null;
+
+    for (let i = 0; i < chunks.length; i++) {
+      const remainingChunks = chunks.length - i;
+      const remainingCards = Math.max(1, totalTarget - collectedCards.length);
+      const chunkTarget = Math.max(2, Math.min(16, Math.ceil(remainingCards / remainingChunks)));
+
+      statusEl.textContent = chunks.length > 1
+        ? `Compiling section ${i + 1} of ${chunks.length} (${collectedCards.length} cards so far)…`
+        : 'Extracting testable concepts and mapping them to visual templates (~5–10 sec)…';
+
+      const res = await fetch('/api/compile-deck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          notes: chunks[i],
+          targetCount: chunkTarget,
+          sectionIndex: i + 1,
+          totalSections: chunks.length,
+          existingTitles: collectedCards.map(c => c.title)
+        })
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload.deck || !Array.isArray(payload.deck.cards)) {
+        lastError = payload.error || 'Could not compile this section.';
+        continue;
+      }
+
+      for (const card of payload.deck.cards) {
+        const key = String(card.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        if (!key || seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        collectedCards.push(card);
+      }
     }
 
-    const newDeck = payload.deck;
+    if (!collectedCards.length) {
+      throw new Error(lastError || 'Could not find enough testable concepts in those notes.');
+    }
+
+    const deckId = 'custom_' + Date.now().toString(36);
+    const finalCards = collectedCards.slice(0, Math.max(totalTarget, 16)).map((c, idx) => {
+      const num = String(idx + 1).padStart(2, '0');
+      const rawShort = String(c.shortLabel || c.title || `Concept ${idx + 1}`).replace(/^\d+\s*/, '').trim();
+      const cleanShort = rawShort.length <= 20 ? rawShort : rawShort.slice(0, 20).replace(/\s+\S*$/, '').trim();
+      return { ...c, id: `${deckId}_c${idx + 1}`, shortLabel: `${num} ${cleanShort}` };
+    });
+
+    const newDeck = {
+      id: deckId,
+      label: title,
+      isCustom: true,
+      summaryTitle: `${title} Complete — ${finalCards.length} of ${finalCards.length} Mastered`,
+      summarySub: 'You’ve worked through every visual concept compiled from your study notes.',
+      cards: finalCards
+    };
+
     state.customDecks.unshift(newDeck);
-    saveCustomDecks();
+    if (!saveCustomDecks()) {
+      state.customDecks.shift();
+      throw new Error('Browser storage is full. Delete an older custom deck from the Deck Library and try again.');
+    }
+
     state.activeDeckId = newDeck.id;
     state.deckIndex[newDeck.id] = 0;
     state.mode = 'study';
@@ -2577,6 +2708,7 @@ document.getElementById('create-deck-form').addEventListener('submit', async e =
 
     titleInput.value = '';
     notesInput.value = '';
+    updateBuilderMeter();
     statusEl.hidden = true;
     closeModal('create-modal');
     renderCard();

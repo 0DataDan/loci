@@ -1312,3 +1312,16 @@ details.why-details p {
 @media (max-width: 560px) {
   .builder-row-2 { grid-template-columns: 1fr; }
 }
+
+.builder-meter {
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.builder-meter.is-warn {
+  color: var(--sectional-magenta);
+  font-weight: 700;
+}

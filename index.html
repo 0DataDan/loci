@@ -105,9 +105,10 @@
           <label class="builder-field">
             <span class="builder-label">Deck Depth</span>
             <select id="builder-count" class="builder-input">
-              <option value="6">Quick (6 cards)</option>
-              <option value="10" selected>Standard (10 cards)</option>
-              <option value="15">Deep Dive (15 cards)</option>
+              <option value="auto" selected>Auto (Recommended)</option>
+              <option value="6">Quick (up to 6)</option>
+              <option value="10">Standard (up to 10)</option>
+              <option value="15">Deep Dive (up to 15)</option>
             </select>
           </label>
         </div>
@@ -118,6 +119,7 @@
             <button id="load-sample-notes-btn" type="button" class="btn btn-subtle">Load Sample Cert Notes</button>
           </div>
           <textarea id="builder-notes" class="builder-textarea" rows="8" placeholder="Paste key rules, comparisons, numeric limits, workflows, or acronyms...&#10;&#10;Example:&#10;- TCP vs UDP: TCP verifies delivery with a handshake; UDP streams faster without verification.&#10;- Password Length: Minimum 12 characters required for enterprise accounts.&#10;- 3-Way Handshake: SYN -> SYN-ACK -> ACK." required></textarea>
+          <div id="builder-meter" class="builder-meter mono">Paste notes to see estimated card count.</div>
         </div>
 
         <div id="builder-status" class="builder-status" hidden></div>
