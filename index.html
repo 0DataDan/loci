@@ -97,10 +97,20 @@
       </p>
 
       <form id="create-deck-form" class="builder-form">
-        <label class="builder-field">
-          <span class="builder-label">Deck Title</span>
-          <input id="builder-title" type="text" class="builder-input" placeholder="e.g., CompTIA Network+ Essentials" required />
-        </label>
+        <div class="builder-row-2">
+          <label class="builder-field">
+            <span class="builder-label">Deck Title</span>
+            <input id="builder-title" type="text" class="builder-input" placeholder="e.g., CompTIA Network+ Essentials" required />
+          </label>
+          <label class="builder-field">
+            <span class="builder-label">Deck Depth</span>
+            <select id="builder-count" class="builder-input">
+              <option value="6">Quick (6 cards)</option>
+              <option value="10" selected>Standard (10 cards)</option>
+              <option value="15">Deep Dive (15 cards)</option>
+            </select>
+          </label>
+        </div>
 
         <div class="builder-field">
           <div class="builder-label-row">

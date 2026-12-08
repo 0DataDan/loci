@@ -4,7 +4,7 @@
 const MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
 const SYSTEM_PROMPT = `You are the curriculum compiler for LOCI, a visual certification exam-prep app.
-Your job is to read messy raw study notes, course transcripts, or study guides and distill them into 4 to 8 high-value, testable visual concept cards.
+Your job is to read messy raw study notes, course transcripts, or study guides and distill them into the exact requested number of high-value, testable visual concept cards spanning the ENTIRE document (beginning, middle, and end — do not stop after the first section).
 
 CRITICAL RULES:
 1. IGNORE conversational filler, transitions, and rhetorical questions (e.g., "As you start working with AI...", "So what are those differences?", "Welcome to module 1"). Extract ONLY real, testable concepts, rules, distinctions, frameworks, limits, and workflows.
@@ -12,7 +12,7 @@ CRITICAL RULES:
    - "compare": Use for two contrasting concepts, terms, or rules (e.g., "AI vs. Machine Learning", "Supervised vs. Unsupervised", "TCP vs. UDP"). Provide concise leftTitle, leftDesc (<= 110 chars), rightTitle, rightDesc (<= 110 chars).
    - "cycle": Use for an ordered process, pipeline, or workflow of 3 to 5 stages (e.g., "Prompt Iteration", "ML Training Loop"). Provide steps: [{ label (1-2 words), detail (<= 90 chars) }].
    - "threshold": Use ONLY when the notes contain a real numeric limit, rule, or cutoff (e.g., "12 characters", "400 ft", "70%"). Provide limit (number), max (number, ~2x limit), unit (short string), belowLabel, aboveLabel.
-   - "decoder": Use ONLY for structured acronyms, frameworks, formulas, or multi-part concepts (e.g., "PARTS Prompt Framework", "RAG Architecture"). NEVER split normal prose sentences into random words. Each token must be a real term/acronym (code <= 12 chars), headline (<= 40 chars), plain (<= 130 chars), critical (boolean).
+   - "decoder": Use ONLY for structured acronyms, frameworks, formulas, or multi-part concepts (e.g., "PARTS Prompt Framework", "RAG Architecture"). NEVER split normal prose sentences into random words. Each token must be a real term/acronym (code <= 12 chars), headline (<= 40 chars), plain (<= 130 chars), critical (boolean). IMPORTANT: If a decoder card represents an acronym (e.g., ACT, PARTS, SMART), you MUST include a token for EVERY letter of the acronym.
 3. Write a genuine exam-style question (challenge) and a concise quizPrompt (<= 75 chars).
 4. Provide exactly 3 choices with ids "a", "b", "c". Vary which id is correctAnswer ("a", "b", or "c") across the deck—do NOT always make "a" correct. Make wrong choices plausible, not silly.
 5. Keep shortLabel concise (e.g., "01 AI vs ML", "02 Prompting") so it fits cleanly in a navigation pill.
@@ -33,7 +33,7 @@ function sanitizeDeck(raw, fallbackTitle) {
   const title = (raw.title || fallbackTitle || 'Custom Study Deck').trim().slice(0, 60);
   const rawCards = Array.isArray(raw.cards) ? raw.cards : [];
 
-  const cards = rawCards.slice(0, 8).map((c, idx) => {
+  const cards = rawCards.slice(0, 16).map((c, idx) => {
     const cid = `${deckId}_c${idx + 1}`;
     const num = String(idx + 1).padStart(2, '0');
     const tpl = ['compare', 'threshold', 'cycle', 'decoder'].includes(c.template) ? c.template : 'compare';
@@ -96,10 +96,8 @@ function sanitizeDeck(raw, fallbackTitle) {
       config = { tokens };
     }
 
-    const cleanShort = String(c.shortLabel || c.title || `Concept ${idx + 1}`)
-      .replace(/^\d+\s*/, '')
-      .trim()
-      .slice(0, 16);
+    const rawShort = String(c.shortLabel || c.title || `Concept ${idx + 1}`).replace(/^\d+\s*/, '').trim();
+    const cleanShort = rawShort.length <= 20 ? rawShort : rawShort.slice(0, 20).replace(/\s+\S*$/, '').trim();
 
     return {
       id: cid,
@@ -148,9 +146,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please provide a deck title and at least a paragraph of study notes.' });
     }
 
-    const trimmedNotes = notes.slice(0, 12000);
+    const targetCount = Math.max(4, Math.min(16, Number(body.targetCount) || 10));
+    const trimmedNotes = notes.slice(0, 45000);
 
     const userPrompt = `Deck Title: ${title}
+Target Card Count: Generate ${targetCount} distinct cards evenly covering the entire notes below.
 
 Study Notes / Transcript:
 """
@@ -205,7 +205,7 @@ Return a JSON object with this exact shape:
               responseMimeType: 'application/json'
             }
           }),
-          signal: AbortSignal.timeout(15000)
+          signal: AbortSignal.timeout(25000)
         });
 
         if (upstream.ok) {

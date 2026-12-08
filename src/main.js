@@ -2560,7 +2560,7 @@ document.getElementById('create-deck-form').addEventListener('submit', async e =
     const res = await fetch('/api/compile-deck', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, notes })
+      body: JSON.stringify({ title, notes, targetCount: Number(document.getElementById('builder-count')?.value || 10) })
     });
     const payload = await res.json().catch(() => ({}));
     if (!res.ok || !payload.deck) {
