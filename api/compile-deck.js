@@ -1,6 +1,8 @@
 // Vercel Serverless Function — Compiles raw study notes into LOCI visual concept cards
 // Requires GEMINI_API_KEY in Vercel Environment Variables.
 
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+
 const SYSTEM_PROMPT = `You are the curriculum compiler for LOCI, a visual certification exam-prep app.
 Your job is to read messy raw study notes, course transcripts, or study guides and distill them into 4 to 8 high-value, testable visual concept cards.
 
@@ -120,7 +122,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(503).json({
       error: 'AI compiler is not configured yet. Add GEMINI_API_KEY in Vercel Environment Variables and redeploy.'
@@ -136,7 +138,6 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please provide a deck title and at least a paragraph of study notes.' });
     }
 
-    // Safely cap massive transcripts while keeping plenty of context
     const trimmedNotes = notes.slice(0, 24000);
 
     const userPrompt = `Deck Title: ${title}
@@ -175,33 +176,47 @@ Return a JSON object with this exact shape:
   ]
 }`;
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const upstream = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
+    let rawText = null;
+    let lastError = 'Unknown upstream error';
 
-    if (!upstream.ok) {
-      const errText = await upstream.text();
-      console.error('Gemini API error:', upstream.status, errText);
-      return res.status(502).json({ error: 'The AI compiler returned an error. Please try again in a moment.' });
+    for (const model of MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const upstream = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.3,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+
+      if (upstream.ok) {
+        const data = await upstream.json();
+        rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+        if (rawText) break;
+        lastError = `${model} returned an empty response.`;
+      } else {
+        const errBody = await upstream.json().catch(() => ({}));
+        const msg = errBody?.error?.message || `HTTP ${upstream.status}`;
+        lastError = `${model}: ${msg}`;
+        console.error('Gemini API error:', lastError);
+      }
     }
 
-    const data = await upstream.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) {
-      return res.status(502).json({ error: 'No structured deck was returned. Try pasting slightly more detailed notes.' });
+      return res.status(502).json({ error: `AI compiler error (${lastError})` });
     }
 
-    const parsed = JSON.parse(rawText);
+    const cleanedJson = rawText.replace(/^
+```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    const parsed = JSON.parse(cleanedJson);
     const deck = sanitizeDeck(parsed, title);
 
     if (!deck.cards.length) {
@@ -211,6 +226,6 @@ Return a JSON object with this exact shape:
     return res.status(200).json({ deck });
   } catch (err) {
     console.error('compile-deck failed:', err);
-    return res.status(500).json({ error: 'Failed to compile notes into a visual deck.' });
+    return res.status(500).json({ error: `Failed to compile notes: ${err.message}` });
   }
 }
