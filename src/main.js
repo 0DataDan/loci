@@ -255,11 +255,37 @@ const DECKS = {
 
 const DECK_ORDER = ['part107', 'arset'];
 
+const CORRECT_ANSWERS = {
+  halo: '700',
+  airspace: 'G',
+  people: '3',
+  weather: '300',
+  traffic: 'left',
+  remoteid: 'module',
+  night: '3',
+  chart: 'dashed',
+  orbits: 'geo',
+  column: 'column',
+  resolution: 'slower',
+  bands: 'reflect'
+};
+
+function shuffleIds(ids) {
+  const arr = [...ids];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 function getActiveDeck() {
   return DECKS[state.activeDeckId] || DECKS.part107;
 }
 
 const state = {
+  mode: 'study',
+  test: { deckId: 'part107', order: [], index: 0, answers: {}, showResults: false },
   activeDeckId: 'part107',
   deckIndex: { part107: 0, arset: 0 },
   arset: createInitialArsetState(),
@@ -305,24 +331,68 @@ function saveProgress() {
   } catch {}
 }
 
+function clearTransientQuiz(deck) {
+  deck.cards.forEach(c => {
+    const target = deck.id === 'arset' ? state.arset[c.id] : state[c.id];
+    if (target) {
+      target.chosen = null;
+      target.feedback = '';
+      target.feedbackType = '';
+    }
+  });
+}
+
+function startTestSession(deckId) {
+  const deck = DECKS[deckId] || DECKS.part107;
+  clearTransientQuiz(deck);
+  state.mode = 'test';
+  state.test = {
+    deckId: deck.id,
+    order: shuffleIds(deck.cards.map(c => c.id)),
+    index: 0,
+    answers: {},
+    showResults: false
+  };
+  renderCard();
+}
+
+function exitTestMode(jumpCardId = null) {
+  const deck = getActiveDeck();
+  clearTransientQuiz(deck);
+  state.mode = 'study';
+  state.test.showResults = false;
+  if (jumpCardId) {
+    const idx = deck.cards.findIndex(c => c.id === jumpCardId);
+    if (idx >= 0) state.deckIndex[deck.id] = idx;
+  }
+  saveProgress();
+  renderCard();
+}
+
 function renderDeckSwitcher() {
   const sw = document.getElementById('deck-switcher');
-  if (!sw) return;
-  sw.innerHTML = DECK_ORDER.map(id => {
-    const d = DECKS[id];
-    const active = id === state.activeDeckId;
-    return `<button type="button" role="tab" aria-selected="${active}" class="deck-tab${active ? ' is-active' : ''}" data-deck="${id}">${d.label}</button>`;
-  }).join('');
+  if (sw) {
+    sw.innerHTML = DECK_ORDER.map(id => {
+      const d = DECKS[id];
+      const active = id === state.activeDeckId;
+      return `<button type="button" role="tab" aria-selected="${active}" class="deck-tab${active ? ' is-active' : ''}" data-deck="${id}">${d.label}</button>`;
+    }).join('');
 
-  sw.querySelectorAll('.deck-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const nextId = btn.dataset.deck;
-      if (nextId !== state.activeDeckId) {
-        state.activeDeckId = nextId;
-        saveProgress();
-        renderCard();
-      }
+    sw.querySelectorAll('.deck-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextId = btn.dataset.deck;
+        if (nextId !== state.activeDeckId) {
+          state.activeDeckId = nextId;
+          saveProgress();
+          if (state.mode === 'test') startTestSession(nextId);
+          else renderCard();
+        }
+      });
     });
+  }
+
+  document.querySelectorAll('#mode-switcher .mode-btn').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.mode === state.mode);
   });
 }
 
@@ -330,9 +400,68 @@ function renderNav() {
   renderDeckSwitcher();
   const deck = getActiveDeck();
   const cards = deck.cards;
-  const curIdx = state.deckIndex[deck.id] || 0;
-
   const nav = document.getElementById('deck-nav');
+  const scoreEl = document.getElementById('deck-score');
+  const progressEl = document.getElementById('deck-progress');
+  const summaryEl = document.getElementById('deck-summary');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+
+  if (state.mode === 'test') {
+    const order = state.test.order;
+    const total = order.length;
+    const answeredCount = Object.keys(state.test.answers).length;
+    const correctCount = Object.values(state.test.answers).filter(a => a.correct).length;
+    const allAnswered = answeredCount === total && total > 0;
+
+    nav.innerHTML = order.map((cid, idx) => {
+      const rec = state.test.answers[cid];
+      const isActive = !state.test.showResults && idx === state.test.index;
+      const cls = [
+        'nav-pill',
+        'mono',
+        isActive ? 'active' : '',
+        rec ? (rec.correct ? 'solved' : 'missed') : ''
+      ].filter(Boolean).join(' ');
+      const mark = rec ? (rec.correct ? '✓ ' : '✕ ') : '';
+      return `<button type="button" class="${cls}" data-idx="${idx}">${mark}Q${idx + 1}</button>`;
+    }).join('');
+
+    nav.querySelectorAll('.nav-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.test.showResults = false;
+        state.test.index = Number(btn.dataset.idx);
+        renderCard();
+      });
+    });
+
+    if (scoreEl) {
+      scoreEl.textContent = allAnswered ? `Score: ${correctCount}/${total}` : `${answeredCount}/${total} answered`;
+      scoreEl.classList.toggle('all-solved', allAnswered && (correctCount / total) >= 0.7);
+    }
+    if (summaryEl) summaryEl.hidden = true;
+
+    if (state.test.showResults) {
+      progressEl.textContent = 'Results';
+      prevBtn.disabled = false;
+      nextBtn.disabled = true;
+      nextBtn.textContent = 'Next Question →';
+    } else {
+      progressEl.textContent = `Q${state.test.index + 1} of ${total}`;
+      prevBtn.disabled = state.test.index === 0;
+      const isLast = state.test.index === total - 1;
+      if (allAnswered) {
+        nextBtn.disabled = false;
+        nextBtn.textContent = isLast ? 'View Score →' : 'Next Question →';
+      } else {
+        nextBtn.disabled = isLast;
+        nextBtn.textContent = 'Next Question →';
+      }
+    }
+    return;
+  }
+
+  const curIdx = state.deckIndex[deck.id] || 0;
   nav.innerHTML = cards.map((card, idx) => {
     const isActive = idx === curIdx;
     const isSolved = state.solved[card.id];
@@ -350,13 +479,11 @@ function renderNav() {
   });
 
   const solvedCount = cards.filter(c => state.solved[c.id]).length;
-  const scoreEl = document.getElementById('deck-score');
   if (scoreEl) {
     scoreEl.textContent = `${solvedCount}/${cards.length} solved`;
     scoreEl.classList.toggle('all-solved', solvedCount === cards.length);
   }
 
-  const summaryEl = document.getElementById('deck-summary');
   if (summaryEl) {
     summaryEl.hidden = solvedCount < cards.length;
     const stitle = document.getElementById('deck-summary-title');
@@ -365,12 +492,30 @@ function renderNav() {
     if (ssub) ssub.textContent = deck.summarySub;
   }
 
-  document.getElementById('deck-progress').textContent = `${curIdx + 1} of ${cards.length}`;
-  document.getElementById('prev-btn').disabled = curIdx === 0;
-  document.getElementById('next-btn').disabled = curIdx === cards.length - 1;
+  progressEl.textContent = `${curIdx + 1} of ${cards.length}`;
+  prevBtn.disabled = curIdx === 0;
+  nextBtn.disabled = curIdx === cards.length - 1;
+  nextBtn.textContent = 'Next Card →';
 }
 
 function buildTakeawayHtml(card) {
+  if (state.mode === 'test') {
+    const rec = state.test.answers[card.id];
+    if (!rec) {
+      return `
+        <div class="takeaway-locked">
+          <span>Test Mode · First choice locks in your answer.</span>
+        </div>
+      `;
+    }
+    const total = state.test.order.length;
+    const allDone = Object.keys(state.test.answers).length === total;
+    return `
+      <p class="takeaway-rule"><strong>Key takeaway:</strong> ${card.takeaway}</p>
+      ${allDone ? '<div style="margin-top:0.35rem;"><button id="inline-view-score" type="button" class="btn btn-primary">View Exam Results →</button></div>' : ''}
+    `;
+  }
+
   const unlocked = state.solved[card.id] || state.revealed[card.id];
   if (!unlocked) {
     return `
@@ -402,33 +547,131 @@ function refreshTakeaway(cardId) {
         refreshTakeaway(cardId);
       });
     }
+    const scoreBtn = document.getElementById('inline-view-score');
+    if (scoreBtn) {
+      scoreBtn.addEventListener('click', () => {
+        state.test.showResults = true;
+        renderCard();
+      });
+    }
   }
 
   const bar = document.getElementById('challenge-bar');
   const tag = document.getElementById('challenge-tag');
   if (bar && tag) {
-    const isSolved = state.solved[cardId];
-    bar.className = isSolved ? 'challenge-bar is-solved' : 'challenge-bar';
-    tag.textContent = isSolved ? 'Solved ✓' : 'Challenge';
+    if (state.mode === 'test') {
+      const rec = state.test.answers[cardId];
+      bar.className = rec && rec.correct ? 'challenge-bar is-solved' : 'challenge-bar';
+      tag.textContent = rec
+        ? (rec.correct ? `Question ${state.test.index + 1} · Correct ✓` : `Question ${state.test.index + 1} · Missed`)
+        : `Exam Question ${state.test.index + 1} of ${state.test.order.length}`;
+    } else {
+      const isSolved = state.solved[cardId];
+      bar.className = isSolved ? 'challenge-bar is-solved' : 'challenge-bar';
+      tag.textContent = isSolved ? 'Solved ✓' : 'Challenge';
+    }
   }
   renderNav();
 }
 
 function markSolved(cardId) {
+  if (state.mode === 'test') return;
   state.solved[cardId] = true;
   saveProgress();
   refreshTakeaway(cardId);
 }
 
-function renderCard() {
+function lockTestCardChoices(cardId) {
+  const rec = state.test.answers[cardId];
+  if (!rec) return;
+  const rightAns = CORRECT_ANSWERS[cardId];
+  document.querySelectorAll('#card-stage .choice-btn').forEach(btn => {
+    const val = btn.dataset.ans;
+    btn.disabled = true;
+    btn.classList.remove('correct', 'wrong', 'correct-reveal');
+    if (val === rec.ans) {
+      btn.classList.add(rec.correct ? 'correct' : 'wrong');
+    } else if (!rec.correct && val === rightAns) {
+      btn.classList.add('correct-reveal');
+    }
+  });
+}
+
+function renderTestResults() {
   stopActiveAnimation();
   renderNav();
   const deck = getActiveDeck();
-  const curIdx = Math.max(0, Math.min(deck.cards.length - 1, state.deckIndex[deck.id] || 0));
-  state.deckIndex[deck.id] = curIdx;
-  const card = deck.cards[curIdx];
+  const order = state.test.order;
+  const total = order.length;
+  const correctCount = order.filter(id => state.test.answers[id]?.correct).length;
+  const pct = total ? Math.round((correctCount / total) * 100) : 0;
+  const passed = pct >= 70;
   const stage = document.getElementById('card-stage');
-  const isSolved = state.solved[card.id];
+
+  stage.style.animation = 'none';
+  void stage.offsetWidth;
+  stage.style.animation = '';
+
+  const rowsHtml = order.map((cid, i) => {
+    const card = deck.cards.find(c => c.id === cid);
+    const ok = Boolean(state.test.answers[cid]?.correct);
+    return `
+      <div class="results-row">
+        <div class="results-row-left">
+          <span class="results-mark ${ok ? 'ok' : 'err'}">${ok ? '✓' : '✕'}</span>
+          <div>
+            <div class="results-item-title">Q${i + 1} · ${card.title}</div>
+            <div class="results-item-cat">${card.category}</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-subtle review-jump-btn" data-card="${cid}">Review →</button>
+      </div>
+    `;
+  }).join('');
+
+  stage.innerHTML = `
+    <div class="results-header">
+      <div>
+        <span class="card-kicker">${deck.label} · Shuffled Exam Report</span>
+        <h2 class="results-score-big">${correctCount} / ${total} <span style="font-size:1.35rem;color:var(--ink-secondary);font-weight:500;">(${pct}%)</span></h2>
+      </div>
+      <span class="results-stamp ${passed ? 'pass' : 'fail'}">${passed ? 'Passing · ≥70%' : 'Needs Review · <70%'}</span>
+    </div>
+
+    <div class="results-list">${rowsHtml}</div>
+
+    <div class="results-actions">
+      <button id="retake-test-btn" type="button" class="btn btn-primary">Retake Shuffled Test</button>
+      <button id="exit-test-btn" type="button" class="btn">Back to Study Mode</button>
+    </div>
+  `;
+
+  document.getElementById('retake-test-btn').addEventListener('click', () => startTestSession(deck.id));
+  document.getElementById('exit-test-btn').addEventListener('click', () => exitTestMode());
+  stage.querySelectorAll('.review-jump-btn').forEach(btn => {
+    btn.addEventListener('click', () => exitTestMode(btn.dataset.card));
+  });
+}
+
+function renderCard() {
+  if (state.mode === 'test' && state.test.showResults) {
+    renderTestResults();
+    return;
+  }
+  stopActiveAnimation();
+  renderNav();
+  const deck = getActiveDeck();
+  let card;
+  if (state.mode === 'test') {
+    const cid = state.test.order[state.test.index] || deck.cards[0].id;
+    card = deck.cards.find(c => c.id === cid) || deck.cards[0];
+  } else {
+    const curIdx = Math.max(0, Math.min(deck.cards.length - 1, state.deckIndex[deck.id] || 0));
+    state.deckIndex[deck.id] = curIdx;
+    card = deck.cards[curIdx];
+  }
+  const stage = document.getElementById('card-stage');
+  const isSolved = state.mode === 'test' ? Boolean(state.test.answers[card.id]?.correct) : state.solved[card.id];
 
   // Retrigger subtle reveal animation on card switch
   stage.style.animation = 'none';
@@ -442,7 +685,7 @@ function renderCard() {
     </header>
 
     <div id="challenge-bar" class="challenge-bar${isSolved ? ' is-solved' : ''}">
-      <span id="challenge-tag" class="challenge-tag">${isSolved ? 'Solved ✓' : 'Challenge'}</span>
+      <span id="challenge-tag" class="challenge-tag">${state.mode === 'test' ? (state.test.answers[card.id] ? (state.test.answers[card.id].correct ? `Question ${state.test.index + 1} · Correct ✓` : `Question ${state.test.index + 1} · Missed`) : `Exam Question ${state.test.index + 1} of ${state.test.order.length}`) : (isSolved ? 'Solved ✓' : 'Challenge')}</span>
       <p class="challenge-text">${card.challenge}</p>
     </div>
 
@@ -480,6 +723,17 @@ function renderCard() {
   else if (card.id === 'remoteid') mountRemoteIdCard(body);
   else if (card.id === 'night') mountNightCard(body);
   else if (card.id === 'chart') mountChartCard(body);
+
+  if (state.mode === 'test' && state.test.answers[card.id]) {
+    lockTestCardChoices(card.id);
+    const scoreBtn = document.getElementById('inline-view-score');
+    if (scoreBtn) {
+      scoreBtn.addEventListener('click', () => {
+        state.test.showResults = true;
+        renderCard();
+      });
+    }
+  }
 }
 
 // =========================================================================
@@ -1992,6 +2246,27 @@ function mountChartCard(container) {
 // FOOTER, RESET DECK, KEYBOARD & MOBILE SWIPE NAVIGATION
 // =========================================================================
 function stepCard(delta) {
+  if (state.mode === 'test') {
+    const total = state.test.order.length;
+    if (state.test.showResults) {
+      if (delta < 0) {
+        state.test.showResults = false;
+        state.test.index = total - 1;
+        renderCard();
+      }
+      return;
+    }
+    const next = state.test.index + delta;
+    if (next >= 0 && next < total) {
+      state.test.index = next;
+      renderCard();
+    } else if (next === total && Object.keys(state.test.answers).length === total) {
+      state.test.showResults = true;
+      renderCard();
+    }
+    return;
+  }
+
   const deck = getActiveDeck();
   const cur = state.deckIndex[deck.id] || 0;
   const next = cur + delta;
@@ -2001,6 +2276,15 @@ function stepCard(delta) {
     renderCard();
   }
 }
+
+document.querySelectorAll('#mode-switcher .mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const targetMode = btn.dataset.mode;
+    if (targetMode === state.mode) return;
+    if (targetMode === 'test') startTestSession(state.activeDeckId);
+    else exitTestMode();
+  });
+});
 
 document.getElementById('reset-deck-btn').addEventListener('click', () => {
   const deck = getActiveDeck();
@@ -2057,6 +2341,29 @@ stageEl.addEventListener('touchend', e => {
     else if (dx > 0) stepCard(-1);
   }
 }, { passive: true });
+
+stageEl.addEventListener('click', e => {
+  if (state.mode !== 'test' || state.test.showResults) return;
+  const btn = e.target.closest('.choice-btn');
+  if (!btn) return;
+  const cardId = state.test.order[state.test.index];
+  if (!cardId) return;
+
+  if (state.test.answers[cardId]) {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    return;
+  }
+
+  const ans = btn.dataset.ans;
+  const correct = ans === CORRECT_ANSWERS[cardId];
+  state.test.answers[cardId] = { ans, correct };
+
+  queueMicrotask(() => {
+    lockTestCardChoices(cardId);
+    refreshTakeaway(cardId);
+  });
+}, true);
 
 loadProgress();
 renderCard();

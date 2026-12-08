@@ -3,20 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LOCI · Visual Concept Cards</title>
-  <meta name="description" content="LOCI — Interactive visual concept cards for faster learning and retention." />
+  <title>LOCI · Visual Exam Prep</title>
+  <meta name="description" content="LOCI — Interactive visual concept cards and test mode for certification exam prep." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <div class="app-shell">
+  <div id="app-shell" class="app-shell">
     <header class="topbar">
       <div class="brand-group">
         <h1 class="deck-title">LOCI</h1>
         <div id="deck-switcher" class="deck-switcher" role="tablist" aria-label="Choose a study deck"></div>
       </div>
       <div class="topbar-meta">
+        <div id="mode-switcher" class="mode-switcher" role="group" aria-label="Study or Test Mode">
+          <button type="button" class="mode-btn is-active" data-mode="study">Study</button>
+          <button type="button" class="mode-btn" data-mode="test">Test</button>
+        </div>
         <span id="deck-score" class="score-pill mono">0/8 solved</span>
         <span id="deck-progress" class="deck-progress mono">1 of 8</span>
       </div>
