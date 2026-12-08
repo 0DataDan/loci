@@ -1,8 +1,10 @@
 import './styles/main.css';
 import { ARSET_DECK, createInitialArsetState, mountArsetCard } from './decks/arset.js';
 import { PART107_EXTRA_CARDS, PART107_EXTRA_ANSWERS, PART107_EXTRA_IDS, createInitialPart107ExtraState, mountPart107ExtraCard } from './decks/part107-extra.js';
+import { compileNotesLocally, mountTemplateCard, SAMPLE_CERT_TITLE, SAMPLE_CERT_NOTES } from './decks/templates.js';
 
 const STORAGE_KEY = 'loci_progress_v2';
+const CUSTOM_DECKS_KEY = 'loci_custom_decks_v1';
 
 let activeLoop = null;
 
@@ -281,8 +283,28 @@ function shuffleIds(ids) {
   return arr;
 }
 
+function getDeckById(id) {
+  return DECKS[id] || state.customDecks.find(d => d.id === id) || DECKS.part107;
+}
+
 function getActiveDeck() {
-  return DECKS[state.activeDeckId] || DECKS.part107;
+  return getDeckById(state.activeDeckId);
+}
+
+function getCorrectAnswer(cardId) {
+  if (CORRECT_ANSWERS[cardId]) return CORRECT_ANSWERS[cardId];
+  for (const d of state.customDecks) {
+    const found = d.cards.find(c => c.id === cardId);
+    if (found) return found.correctAnswer;
+  }
+  return null;
+}
+
+function getCustomCardState(cardId) {
+  if (!state.customCardState[cardId]) {
+    state.customCardState[cardId] = { chosen: null, feedback: '', feedbackType: '' };
+  }
+  return state.customCardState[cardId];
 }
 
 const state = {
@@ -292,6 +314,8 @@ const state = {
   deckIndex: { part107: 0, arset: 0 },
   arset: createInitialArsetState(),
   part107Extra: createInitialPart107ExtraState(),
+  customDecks: [],
+  customCardState: {},
   currentIndex: 0,
   solved: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false, loadfactor: false, density: false, clouds: false, accident: false },
   revealed: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false, loadfactor: false, density: false, clouds: false, accident: false },
@@ -305,7 +329,20 @@ const state = {
   chart: { zone: 'dashed', chosen: null, feedback: '', feedbackType: '' }
 };
 
+function saveCustomDecks() {
+  try {
+    localStorage.setItem(CUSTOM_DECKS_KEY, JSON.stringify(state.customDecks));
+  } catch {}
+}
+
 function loadProgress() {
+  try {
+    const rawCustom = localStorage.getItem(CUSTOM_DECKS_KEY);
+    if (rawCustom) {
+      const parsed = JSON.parse(rawCustom);
+      if (Array.isArray(parsed)) state.customDecks = parsed;
+    }
+  } catch {}
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
@@ -313,7 +350,7 @@ function loadProgress() {
     if (saved && typeof saved === 'object') {
       if (saved.solved) Object.assign(state.solved, saved.solved);
       if (saved.revealed) Object.assign(state.revealed, saved.revealed);
-      if (saved.activeDeckId && DECKS[saved.activeDeckId]) {
+      if (saved.activeDeckId && (DECKS[saved.activeDeckId] || state.customDecks.some(d => d.id === saved.activeDeckId))) {
         state.activeDeckId = saved.activeDeckId;
       }
       if (saved.deckIndex && typeof saved.deckIndex === 'object') {
@@ -336,7 +373,9 @@ function saveProgress() {
 
 function clearTransientQuiz(deck) {
   deck.cards.forEach(c => {
-    const target = deck.id === 'arset' ? state.arset[c.id] : (state.part107Extra[c.id] || state[c.id]);
+    const target = deck.isCustom
+      ? state.customCardState[c.id]
+      : (deck.id === 'arset' ? state.arset[c.id] : (state.part107Extra[c.id] || state[c.id]));
     if (target) {
       target.chosen = null;
       target.feedback = '';
@@ -346,7 +385,7 @@ function clearTransientQuiz(deck) {
 }
 
 function startTestSession(deckId) {
-  const deck = DECKS[deckId] || DECKS.part107;
+  const deck = getDeckById(deckId);
   clearTransientQuiz(deck);
   state.mode = 'test';
   state.test = {
@@ -372,31 +411,108 @@ function exitTestMode(jumpCardId = null) {
   renderCard();
 }
 
-function renderDeckSwitcher() {
-  const sw = document.getElementById('deck-switcher');
-  if (sw) {
-    sw.innerHTML = DECK_ORDER.map(id => {
-      const d = DECKS[id];
-      const active = id === state.activeDeckId;
-      return `<button type="button" role="tab" aria-selected="${active}" class="deck-tab${active ? ' is-active' : ''}" data-deck="${id}">${d.label}</button>`;
-    }).join('');
+function selectDeck(nextId) {
+  state.activeDeckId = nextId;
+  saveProgress();
+  closeModal('library-modal');
+  if (state.mode === 'test') startTestSession(nextId);
+  else renderCard();
+}
 
-    sw.querySelectorAll('.deck-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const nextId = btn.dataset.deck;
-        if (nextId !== state.activeDeckId) {
-          state.activeDeckId = nextId;
-          saveProgress();
-          if (state.mode === 'test') startTestSession(nextId);
-          else renderCard();
-        }
-      });
-    });
-  }
+function renderDeckSwitcher() {
+  const lbl = document.getElementById('active-deck-label');
+  if (lbl) lbl.textContent = getActiveDeck().label;
 
   document.querySelectorAll('#mode-switcher .mode-btn').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.mode === state.mode);
   });
+}
+
+function renderLibraryModal() {
+  const customList = document.getElementById('custom-decks-list');
+  const presetList = document.getElementById('preset-decks-list');
+  if (!customList || !presetList) return;
+
+  if (!state.customDecks.length) {
+    customList.innerHTML = `
+      <div class="empty-decks-box">
+        No custom decks yet. Click <strong>+ New Deck</strong> to paste your study guide, exam notes, or rules and turn them into interactive visual cards.
+      </div>
+    `;
+  } else {
+    customList.innerHTML = state.customDecks.map(d => {
+      const solved = d.cards.filter(c => state.solved[c.id]).length;
+      const active = d.id === state.activeDeckId;
+      return `
+        <div class="deck-item${active ? ' is-active' : ''}" data-deck="${d.id}">
+          <div>
+            <div class="deck-item-title">${d.label}</div>
+            <div class="deck-item-meta mono">${d.cards.length} visual cards · ${solved}/${d.cards.length} solved</div>
+          </div>
+          <div class="deck-item-actions">
+            <button type="button" class="btn btn-subtle delete-deck-btn" data-del="${d.id}" aria-label="Delete deck">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    customList.querySelectorAll('.deck-item').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('.delete-deck-btn')) return;
+        selectDeck(el.dataset.deck);
+      });
+    });
+
+    customList.querySelectorAll('.delete-deck-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const delId = btn.dataset.del;
+        state.customDecks = state.customDecks.filter(d => d.id !== delId);
+        saveCustomDecks();
+        if (state.activeDeckId === delId) {
+          state.activeDeckId = 'part107';
+          saveProgress();
+        }
+        renderLibraryModal();
+        renderCard();
+      });
+    });
+  }
+
+  const presetDescs = {
+    part107: 'FAA Remote Pilot Exam · All 5 official knowledge areas',
+    arset: 'NASA Earth Observation · Orbits, air quality, resolution & infrared'
+  };
+  presetList.innerHTML = DECK_ORDER.map(id => {
+    const d = DECKS[id];
+    const solved = d.cards.filter(c => state.solved[c.id]).length;
+    const active = id === state.activeDeckId;
+    return `
+      <div class="deck-item${active ? ' is-active' : ''}" data-deck="${id}">
+        <div>
+          <div class="deck-item-title">${d.label}</div>
+          <div class="deck-item-meta">${presetDescs[id]}</div>
+          <div class="deck-item-meta mono" style="margin-top:0.15rem;">${d.cards.length} cards · ${solved}/${d.cards.length} solved</div>
+        </div>
+        <span class="btn btn-subtle">${active ? 'Active' : 'Open'}</span>
+      </div>
+    `;
+  }).join('');
+
+  presetList.querySelectorAll('.deck-item').forEach(el => {
+    el.addEventListener('click', () => selectDeck(el.dataset.deck));
+  });
+}
+
+function openModal(id) {
+  if (id === 'library-modal') renderLibraryModal();
+  const el = document.getElementById(id);
+  if (el) el.hidden = false;
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = true;
 }
 
 function renderNav() {
@@ -587,7 +703,7 @@ function markSolved(cardId) {
 function lockTestCardChoices(cardId) {
   const rec = state.test.answers[cardId];
   if (!rec) return;
-  const rightAns = CORRECT_ANSWERS[cardId];
+  const rightAns = getCorrectAnswer(cardId);
   document.querySelectorAll('#card-stage .choice-btn').forEach(btn => {
     const val = btn.dataset.ans;
     btn.disabled = true;
@@ -709,7 +825,16 @@ function renderCard() {
   }
 
   const body = document.getElementById('card-body');
-  if (deck.id === 'arset') {
+  if (deck.isCustom) {
+    mountTemplateCard(card, body, {
+      getCardState: getCustomCardState,
+      createLoopAnimation,
+      easeInOut,
+      PAUSE_ICON,
+      PLAY_ICON,
+      markSolved
+    });
+  } else if (deck.id === 'arset') {
     mountArsetCard(card.id, body, {
       cardState: state.arset,
       createLoopAnimation,
@@ -2304,7 +2429,10 @@ document.getElementById('reset-deck-btn').addEventListener('click', () => {
   deck.cards.forEach(c => {
     state.solved[c.id] = false;
     state.revealed[c.id] = false;
-    if (deck.id === 'arset') {
+    if (deck.isCustom) {
+      const st = state.customCardState[c.id];
+      if (st) { st.chosen = null; st.feedback = ''; st.feedbackType = ''; }
+    } else if (deck.id === 'arset') {
       state.arset[c.id].chosen = null;
       state.arset[c.id].feedback = '';
       state.arset[c.id].feedbackType = '';
@@ -2373,7 +2501,7 @@ stageEl.addEventListener('click', e => {
   }
 
   const ans = btn.dataset.ans;
-  const correct = ans === CORRECT_ANSWERS[cardId];
+  const correct = ans === getCorrectAnswer(cardId);
   state.test.answers[cardId] = { ans, correct };
 
   queueMicrotask(() => {
@@ -2381,6 +2509,60 @@ stageEl.addEventListener('click', e => {
     refreshTakeaway(cardId);
   });
 }, true);
+
+
+// Deck Library & + New Deck Modal Wiring
+document.getElementById('open-library-btn').addEventListener('click', () => openModal('library-modal'));
+document.getElementById('open-create-btn').addEventListener('click', () => openModal('create-modal'));
+document.getElementById('library-new-btn').addEventListener('click', () => {
+  closeModal('library-modal');
+  openModal('create-modal');
+});
+
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => closeModal(btn.dataset.close));
+});
+
+document.querySelectorAll('.modal-backdrop').forEach(bg => {
+  bg.addEventListener('click', e => {
+    if (e.target === bg) bg.hidden = true;
+  });
+});
+
+document.getElementById('load-sample-notes-btn').addEventListener('click', () => {
+  document.getElementById('builder-title').value = SAMPLE_CERT_TITLE;
+  document.getElementById('builder-notes').value = SAMPLE_CERT_NOTES;
+});
+
+document.getElementById('create-deck-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const titleInput = document.getElementById('builder-title');
+  const notesInput = document.getElementById('builder-notes');
+  const statusEl = document.getElementById('builder-status');
+  const title = titleInput.value.trim();
+  const notes = notesInput.value.trim();
+
+  if (!title || notes.length < 20) {
+    statusEl.hidden = false;
+    statusEl.className = 'builder-status is-err';
+    statusEl.textContent = 'Please add a deck title and at least a couple of lines of study notes.';
+    return;
+  }
+
+  const newDeck = compileNotesLocally(title, notes);
+  state.customDecks.unshift(newDeck);
+  saveCustomDecks();
+  state.activeDeckId = newDeck.id;
+  state.deckIndex[newDeck.id] = 0;
+  state.mode = 'study';
+  saveProgress();
+
+  titleInput.value = '';
+  notesInput.value = '';
+  statusEl.hidden = true;
+  closeModal('create-modal');
+  renderCard();
+});
 
 loadProgress();
 renderCard();

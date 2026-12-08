@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LOCI · Visual Exam Prep</title>
-  <meta name="description" content="LOCI — Interactive visual concept cards and test mode for certification exam prep." />
+  <meta name="description" content="LOCI — Turn dense exam notes and study guides into interactive visual cards." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -12,17 +12,25 @@
 <body>
   <div id="app-shell" class="app-shell">
     <header class="topbar">
-      <div class="brand-group">
-        <h1 class="deck-title">LOCI</h1>
-        <div id="deck-switcher" class="deck-switcher" role="tablist" aria-label="Choose a study deck"></div>
+      <div class="brand-stack">
+        <div class="brand-group">
+          <h1 class="deck-title">LOCI</h1>
+          <button id="open-library-btn" type="button" class="deck-picker-btn" aria-haspopup="dialog">
+            <span id="active-deck-label">Part 107</span>
+            <span class="deck-picker-caret" aria-hidden="true">▾</span>
+          </button>
+        </div>
+        <p class="brand-tagline">Visual exam prep — turn dense notes into interactive cards.</p>
       </div>
+
       <div class="topbar-meta">
+        <button id="open-create-btn" type="button" class="btn btn-new-deck">+ New Deck</button>
         <div id="mode-switcher" class="mode-switcher" role="group" aria-label="Study or Test Mode">
           <button type="button" class="mode-btn is-active" data-mode="study">Study</button>
           <button type="button" class="mode-btn" data-mode="test">Test</button>
         </div>
-        <span id="deck-score" class="score-pill mono">0/8 solved</span>
-        <span id="deck-progress" class="deck-progress mono">1 of 8</span>
+        <span id="deck-score" class="score-pill mono">0/12 solved</span>
+        <span id="deck-progress" class="deck-progress mono">1 of 12</span>
       </div>
     </header>
 
@@ -43,6 +51,73 @@
       <span class="footer-hint">Tip: Swipe or use ← / → arrow keys</span>
       <button id="next-btn" type="button" class="btn btn-primary">Next Card →</button>
     </footer>
+  </div>
+
+  <!-- Deck Library Modal -->
+  <div id="library-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="library-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="card-kicker">Deck Library</span>
+          <h2 id="library-title" class="modal-title">Choose or Create a Study Deck</h2>
+        </div>
+        <button type="button" class="btn btn-subtle modal-close" data-close="library-modal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-section">
+        <div class="modal-section-head">
+          <span class="modal-section-label">Your Decks</span>
+          <button id="library-new-btn" type="button" class="btn btn-subtle">+ New Deck</button>
+        </div>
+        <div id="custom-decks-list" class="deck-list"></div>
+      </div>
+
+      <div class="modal-section">
+        <div class="modal-section-head">
+          <span class="modal-section-label">Pre-Loaded Certification Examples</span>
+        </div>
+        <div id="preset-decks-list" class="deck-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- + New Deck Paste Modal -->
+  <div id="create-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="create-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <span class="card-kicker">Deck Builder</span>
+          <h2 id="create-title" class="modal-title">Turn Your Notes Into Visual Cards</h2>
+        </div>
+        <button type="button" class="btn btn-subtle modal-close" data-close="create-modal" aria-label="Close">✕</button>
+      </div>
+
+      <p class="modal-intro">
+        Paste exam objectives, study guide excerpts, or bulleted notes below. LOCI maps each concept onto one of four interactive visual templates (<strong>Compare</strong>, <strong>Threshold</strong>, <strong>Cycle</strong>, or <strong>Decoder</strong>).
+      </p>
+
+      <form id="create-deck-form" class="builder-form">
+        <label class="builder-field">
+          <span class="builder-label">Deck Title</span>
+          <input id="builder-title" type="text" class="builder-input" placeholder="e.g., CompTIA Network+ Essentials" required />
+        </label>
+
+        <div class="builder-field">
+          <div class="builder-label-row">
+            <span class="builder-label">Paste Notes, Study Guide Text, or Exam Rules</span>
+            <button id="load-sample-notes-btn" type="button" class="btn btn-subtle">Load Sample Cert Notes</button>
+          </div>
+          <textarea id="builder-notes" class="builder-textarea" rows="8" placeholder="Paste key rules, comparisons, numeric limits, workflows, or acronyms...&#10;&#10;Example:&#10;- TCP vs UDP: TCP verifies delivery with a handshake; UDP streams faster without verification.&#10;- Password Length: Minimum 12 characters required for enterprise accounts.&#10;- 3-Way Handshake: SYN -> SYN-ACK -> ACK." required></textarea>
+        </div>
+
+        <div id="builder-status" class="builder-status" hidden></div>
+
+        <div class="builder-actions">
+          <button type="button" class="btn" data-close="create-modal">Cancel</button>
+          <button id="builder-submit-btn" type="submit" class="btn btn-primary">Generate Visual Deck →</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script type="module" src="/src/main.js"></script>
