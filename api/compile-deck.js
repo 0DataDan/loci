@@ -1,7 +1,7 @@
 // Vercel Serverless Function — Compiles raw study notes into LOCI visual concept cards
 // Requires GEMINI_API_KEY in Vercel Environment Variables.
 
-const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 
 const SYSTEM_PROMPT = `You are the curriculum compiler for LOCI, a visual certification exam-prep app.
 Your job is to read messy raw study notes, course transcripts, or study guides and distill them into 4 to 8 high-value, testable visual concept cards.
