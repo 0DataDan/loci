@@ -2534,34 +2534,60 @@ document.getElementById('load-sample-notes-btn').addEventListener('click', () =>
   document.getElementById('builder-notes').value = SAMPLE_CERT_NOTES;
 });
 
-document.getElementById('create-deck-form').addEventListener('submit', e => {
+document.getElementById('create-deck-form').addEventListener('submit', async e => {
   e.preventDefault();
   const titleInput = document.getElementById('builder-title');
   const notesInput = document.getElementById('builder-notes');
   const statusEl = document.getElementById('builder-status');
+  const submitBtn = document.getElementById('builder-submit-btn');
   const title = titleInput.value.trim();
   const notes = notesInput.value.trim();
 
-  if (!title || notes.length < 20) {
+  if (!title || notes.length < 30) {
     statusEl.hidden = false;
     statusEl.className = 'builder-status is-err';
-    statusEl.textContent = 'Please add a deck title and at least a couple of lines of study notes.';
+    statusEl.textContent = 'Please add a deck title and at least a short paragraph of study notes.';
     return;
   }
 
-  const newDeck = compileNotesLocally(title, notes);
-  state.customDecks.unshift(newDeck);
-  saveCustomDecks();
-  state.activeDeckId = newDeck.id;
-  state.deckIndex[newDeck.id] = 0;
-  state.mode = 'study';
-  saveProgress();
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Analyzing notes…';
+  statusEl.hidden = false;
+  statusEl.className = 'builder-status';
+  statusEl.textContent = 'Extracting testable concepts and mapping them to visual templates (takes ~5–10 sec)…';
 
-  titleInput.value = '';
-  notesInput.value = '';
-  statusEl.hidden = true;
-  closeModal('create-modal');
-  renderCard();
+  try {
+    const res = await fetch('/api/compile-deck', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, notes })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || !payload.deck) {
+      throw new Error(payload.error || 'Could not compile notes right now.');
+    }
+
+    const newDeck = payload.deck;
+    state.customDecks.unshift(newDeck);
+    saveCustomDecks();
+    state.activeDeckId = newDeck.id;
+    state.deckIndex[newDeck.id] = 0;
+    state.mode = 'study';
+    saveProgress();
+
+    titleInput.value = '';
+    notesInput.value = '';
+    statusEl.hidden = true;
+    closeModal('create-modal');
+    renderCard();
+  } catch (err) {
+    statusEl.hidden = false;
+    statusEl.className = 'builder-status is-err';
+    statusEl.textContent = err.message || 'Something went wrong while compiling your deck.';
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Generate Visual Deck →';
+  }
 });
 
 loadProgress();

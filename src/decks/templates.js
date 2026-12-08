@@ -235,7 +235,8 @@ function wireQuiz(card, st, container, ctx) {
   sync();
 }
 
-function quizHtml(card, label) {
+function quizHtml(card, fallbackLabel) {
+  const label = card.quizPrompt || fallbackLabel;
   return `
     <div class="quiz-section">
       <div class="quiz-row">
