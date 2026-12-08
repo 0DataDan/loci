@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LOCI · Part 107 Visual Guide</title>
+  <title>LOCI · Visual Concept Cards</title>
   <meta name="description" content="LOCI — Interactive visual concept cards for faster learning and retention." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,7 +12,10 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <h1 class="deck-title">LOCI <span class="deck-subtitle">/ Part 107</span></h1>
+      <div class="brand-group">
+        <h1 class="deck-title">LOCI</h1>
+        <div id="deck-switcher" class="deck-switcher" role="tablist" aria-label="Choose a study deck"></div>
+      </div>
       <div class="topbar-meta">
         <span id="deck-score" class="score-pill mono">0/8 solved</span>
         <span id="deck-progress" class="deck-progress mono">1 of 8</span>
@@ -25,8 +28,8 @@
 
     <section id="deck-summary" class="deck-summary" hidden aria-live="polite">
       <div>
-        <h2 class="deck-summary-title">Deck Complete — 8 of 8 Concepts Mastered</h2>
-        <p class="deck-summary-sub">You’ve worked through Regulations, Airspace, Airport Operations, Night Ops, Remote ID, and Weather.</p>
+        <h2 id="deck-summary-title" class="deck-summary-title">Deck Complete</h2>
+        <p id="deck-summary-sub" class="deck-summary-sub"></p>
       </div>
       <button id="reset-deck-btn" type="button" class="btn">Reset Deck</button>
     </section>

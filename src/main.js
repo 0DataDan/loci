@@ -1,6 +1,7 @@
 import './styles/main.css';
+import { ARSET_DECK, createInitialArsetState, mountArsetCard } from './decks/arset.js';
 
-const STORAGE_KEY = 'loci_progress_v1';
+const STORAGE_KEY = 'loci_progress_v2';
 
 let activeLoop = null;
 
@@ -241,10 +242,30 @@ const METAR_REPORTS = {
   }
 };
 
+const DECKS = {
+  part107: {
+    id: 'part107',
+    label: 'Part 107',
+    summaryTitle: 'Part 107 Complete — 8 of 8 Concepts Mastered',
+    summarySub: 'You’ve worked through Regulations, Airspace, Airport Operations, Night Ops, Remote ID, and Weather.',
+    cards: CARDS
+  },
+  arset: ARSET_DECK
+};
+
+const DECK_ORDER = ['part107', 'arset'];
+
+function getActiveDeck() {
+  return DECKS[state.activeDeckId] || DECKS.part107;
+}
+
 const state = {
+  activeDeckId: 'part107',
+  deckIndex: { part107: 0, arset: 0 },
+  arset: createInitialArsetState(),
   currentIndex: 0,
-  solved: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false },
-  revealed: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false },
+  solved: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false },
+  revealed: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false },
   halo: { distance: 550, altitude: 400, chosen: null, feedback: '', feedbackType: '' },
   airspace: { selected: 'B', chosen: null, feedback: '', feedbackType: '' },
   people: { tier: 1, chosen: null, feedback: '', feedbackType: '' },
@@ -263,8 +284,11 @@ function loadProgress() {
     if (saved && typeof saved === 'object') {
       if (saved.solved) Object.assign(state.solved, saved.solved);
       if (saved.revealed) Object.assign(state.revealed, saved.revealed);
-      if (typeof saved.currentIndex === 'number' && saved.currentIndex >= 0 && saved.currentIndex < CARDS.length) {
-        state.currentIndex = saved.currentIndex;
+      if (saved.activeDeckId && DECKS[saved.activeDeckId]) {
+        state.activeDeckId = saved.activeDeckId;
+      }
+      if (saved.deckIndex && typeof saved.deckIndex === 'object') {
+        Object.assign(state.deckIndex, saved.deckIndex);
       }
     }
   } catch {}
@@ -273,17 +297,44 @@ function loadProgress() {
 function saveProgress() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      currentIndex: state.currentIndex,
+      activeDeckId: state.activeDeckId,
+      deckIndex: state.deckIndex,
       solved: state.solved,
       revealed: state.revealed
     }));
   } catch {}
 }
 
+function renderDeckSwitcher() {
+  const sw = document.getElementById('deck-switcher');
+  if (!sw) return;
+  sw.innerHTML = DECK_ORDER.map(id => {
+    const d = DECKS[id];
+    const active = id === state.activeDeckId;
+    return `<button type="button" role="tab" aria-selected="${active}" class="deck-tab${active ? ' is-active' : ''}" data-deck="${id}">${d.label}</button>`;
+  }).join('');
+
+  sw.querySelectorAll('.deck-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextId = btn.dataset.deck;
+      if (nextId !== state.activeDeckId) {
+        state.activeDeckId = nextId;
+        saveProgress();
+        renderCard();
+      }
+    });
+  });
+}
+
 function renderNav() {
+  renderDeckSwitcher();
+  const deck = getActiveDeck();
+  const cards = deck.cards;
+  const curIdx = state.deckIndex[deck.id] || 0;
+
   const nav = document.getElementById('deck-nav');
-  nav.innerHTML = CARDS.map((card, idx) => {
-    const isActive = idx === state.currentIndex;
+  nav.innerHTML = cards.map((card, idx) => {
+    const isActive = idx === curIdx;
     const isSolved = state.solved[card.id];
     const cls = ['nav-pill', isActive ? 'active' : '', isSolved ? 'solved' : ''].filter(Boolean).join(' ');
     const mark = isSolved ? '✓ ' : '';
@@ -292,27 +343,31 @@ function renderNav() {
 
   nav.querySelectorAll('.nav-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.currentIndex = Number(btn.dataset.idx);
+      state.deckIndex[deck.id] = Number(btn.dataset.idx);
       saveProgress();
       renderCard();
     });
   });
 
-  const solvedCount = CARDS.filter(c => state.solved[c.id]).length;
+  const solvedCount = cards.filter(c => state.solved[c.id]).length;
   const scoreEl = document.getElementById('deck-score');
   if (scoreEl) {
-    scoreEl.textContent = `${solvedCount}/${CARDS.length} solved`;
-    scoreEl.classList.toggle('all-solved', solvedCount === CARDS.length);
+    scoreEl.textContent = `${solvedCount}/${cards.length} solved`;
+    scoreEl.classList.toggle('all-solved', solvedCount === cards.length);
   }
 
   const summaryEl = document.getElementById('deck-summary');
   if (summaryEl) {
-    summaryEl.hidden = solvedCount < CARDS.length;
+    summaryEl.hidden = solvedCount < cards.length;
+    const stitle = document.getElementById('deck-summary-title');
+    const ssub = document.getElementById('deck-summary-sub');
+    if (stitle) stitle.textContent = deck.summaryTitle;
+    if (ssub) ssub.textContent = deck.summarySub;
   }
 
-  document.getElementById('deck-progress').textContent = `${state.currentIndex + 1} of ${CARDS.length}`;
-  document.getElementById('prev-btn').disabled = state.currentIndex === 0;
-  document.getElementById('next-btn').disabled = state.currentIndex === CARDS.length - 1;
+  document.getElementById('deck-progress').textContent = `${curIdx + 1} of ${cards.length}`;
+  document.getElementById('prev-btn').disabled = curIdx === 0;
+  document.getElementById('next-btn').disabled = curIdx === cards.length - 1;
 }
 
 function buildTakeawayHtml(card) {
@@ -335,7 +390,7 @@ function buildTakeawayHtml(card) {
 }
 
 function refreshTakeaway(cardId) {
-  const card = CARDS.find(c => c.id === cardId);
+  const card = getActiveDeck().cards.find(c => c.id === cardId);
   const box = document.getElementById('takeaway-box');
   if (box && card) {
     box.innerHTML = buildTakeawayHtml(card);
@@ -368,7 +423,10 @@ function markSolved(cardId) {
 function renderCard() {
   stopActiveAnimation();
   renderNav();
-  const card = CARDS[state.currentIndex];
+  const deck = getActiveDeck();
+  const curIdx = Math.max(0, Math.min(deck.cards.length - 1, state.deckIndex[deck.id] || 0));
+  state.deckIndex[deck.id] = curIdx;
+  const card = deck.cards[curIdx];
   const stage = document.getElementById('card-stage');
   const isSolved = state.solved[card.id];
 
@@ -405,7 +463,16 @@ function renderCard() {
   }
 
   const body = document.getElementById('card-body');
-  if (card.id === 'halo') mountHaloCard(body);
+  if (deck.id === 'arset') {
+    mountArsetCard(card.id, body, {
+      cardState: state.arset,
+      createLoopAnimation,
+      easeInOut,
+      PAUSE_ICON,
+      PLAY_ICON,
+      markSolved
+    });
+  } else if (card.id === 'halo') mountHaloCard(body);
   else if (card.id === 'airspace') mountAirspaceCard(body);
   else if (card.id === 'people') mountPeopleCard(body);
   else if (card.id === 'weather') mountWeatherCard(body);
@@ -1924,45 +1991,44 @@ function mountChartCard(container) {
 // =========================================================================
 // FOOTER, RESET DECK, KEYBOARD & MOBILE SWIPE NAVIGATION
 // =========================================================================
+function stepCard(delta) {
+  const deck = getActiveDeck();
+  const cur = state.deckIndex[deck.id] || 0;
+  const next = cur + delta;
+  if (next >= 0 && next < deck.cards.length) {
+    state.deckIndex[deck.id] = next;
+    saveProgress();
+    renderCard();
+  }
+}
+
 document.getElementById('reset-deck-btn').addEventListener('click', () => {
-  Object.keys(state.solved).forEach(k => { state.solved[k] = false; state.revealed[k] = false; });
-  ['halo', 'airspace', 'people', 'weather', 'traffic', 'remoteid', 'night', 'chart'].forEach(k => {
-    state[k].chosen = null;
-    state[k].feedback = '';
-    state[k].feedbackType = '';
+  const deck = getActiveDeck();
+  deck.cards.forEach(c => {
+    state.solved[c.id] = false;
+    state.revealed[c.id] = false;
+    if (deck.id === 'arset') {
+      state.arset[c.id].chosen = null;
+      state.arset[c.id].feedback = '';
+      state.arset[c.id].feedbackType = '';
+    } else if (state[c.id]) {
+      state[c.id].chosen = null;
+      state[c.id].feedback = '';
+      state[c.id].feedbackType = '';
+    }
   });
-  state.currentIndex = 0;
+  state.deckIndex[deck.id] = 0;
   saveProgress();
   renderCard();
 });
 
-document.getElementById('prev-btn').addEventListener('click', () => {
-  if (state.currentIndex > 0) {
-    state.currentIndex -= 1;
-    saveProgress();
-    renderCard();
-  }
-});
-
-document.getElementById('next-btn').addEventListener('click', () => {
-  if (state.currentIndex < CARDS.length - 1) {
-    state.currentIndex += 1;
-    saveProgress();
-    renderCard();
-  }
-});
+document.getElementById('prev-btn').addEventListener('click', () => stepCard(-1));
+document.getElementById('next-btn').addEventListener('click', () => stepCard(1));
 
 window.addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-  if (e.key === 'ArrowRight' && state.currentIndex < CARDS.length - 1) {
-    state.currentIndex += 1;
-    saveProgress();
-    renderCard();
-  } else if (e.key === 'ArrowLeft' && state.currentIndex > 0) {
-    state.currentIndex -= 1;
-    saveProgress();
-    renderCard();
-  }
+  if (e.key === 'ArrowRight') stepCard(1);
+  else if (e.key === 'ArrowLeft') stepCard(-1);
 });
 
 let swipeStartX = null;
@@ -1987,15 +2053,8 @@ stageEl.addEventListener('touchend', e => {
   swipeStartY = null;
 
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-    if (dx < 0 && state.currentIndex < CARDS.length - 1) {
-      state.currentIndex += 1;
-      saveProgress();
-      renderCard();
-    } else if (dx > 0 && state.currentIndex > 0) {
-      state.currentIndex -= 1;
-      saveProgress();
-      renderCard();
-    }
+    if (dx < 0) stepCard(1);
+    else if (dx > 0) stepCard(-1);
   }
 }, { passive: true });
 
