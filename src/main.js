@@ -1,5 +1,6 @@
 import './styles/main.css';
 import { ARSET_DECK, createInitialArsetState, mountArsetCard } from './decks/arset.js';
+import { PART107_EXTRA_CARDS, PART107_EXTRA_ANSWERS, PART107_EXTRA_IDS, createInitialPart107ExtraState, mountPart107ExtraCard } from './decks/part107-extra.js';
 
 const STORAGE_KEY = 'loci_progress_v2';
 
@@ -246,9 +247,9 @@ const DECKS = {
   part107: {
     id: 'part107',
     label: 'Part 107',
-    summaryTitle: 'Part 107 Complete — 8 of 8 Concepts Mastered',
-    summarySub: 'You’ve worked through Regulations, Airspace, Airport Operations, Night Ops, Remote ID, and Weather.',
-    cards: CARDS
+    summaryTitle: 'Part 107 Complete — 12 of 12 Concepts Mastered',
+    summarySub: 'You’ve covered all 5 FAA exam areas: Regulations, Airspace, Weather, Loading & Performance, and Operations.',
+    cards: [...CARDS, ...PART107_EXTRA_CARDS]
   },
   arset: ARSET_DECK
 };
@@ -267,7 +268,8 @@ const CORRECT_ANSWERS = {
   orbits: 'geo',
   column: 'column',
   resolution: 'slower',
-  bands: 'reflect'
+  bands: 'reflect',
+  ...PART107_EXTRA_ANSWERS
 };
 
 function shuffleIds(ids) {
@@ -289,9 +291,10 @@ const state = {
   activeDeckId: 'part107',
   deckIndex: { part107: 0, arset: 0 },
   arset: createInitialArsetState(),
+  part107Extra: createInitialPart107ExtraState(),
   currentIndex: 0,
-  solved: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false },
-  revealed: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false },
+  solved: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false, loadfactor: false, density: false, clouds: false, accident: false },
+  revealed: { halo: false, airspace: false, people: false, weather: false, traffic: false, remoteid: false, night: false, chart: false, orbits: false, column: false, resolution: false, bands: false, loadfactor: false, density: false, clouds: false, accident: false },
   halo: { distance: 550, altitude: 400, chosen: null, feedback: '', feedbackType: '' },
   airspace: { selected: 'B', chosen: null, feedback: '', feedbackType: '' },
   people: { tier: 1, chosen: null, feedback: '', feedbackType: '' },
@@ -333,7 +336,7 @@ function saveProgress() {
 
 function clearTransientQuiz(deck) {
   deck.cards.forEach(c => {
-    const target = deck.id === 'arset' ? state.arset[c.id] : state[c.id];
+    const target = deck.id === 'arset' ? state.arset[c.id] : (state.part107Extra[c.id] || state[c.id]);
     if (target) {
       target.chosen = null;
       target.feedback = '';
@@ -723,6 +726,16 @@ function renderCard() {
   else if (card.id === 'remoteid') mountRemoteIdCard(body);
   else if (card.id === 'night') mountNightCard(body);
   else if (card.id === 'chart') mountChartCard(body);
+  else if (PART107_EXTRA_IDS.has(card.id)) {
+    mountPart107ExtraCard(card.id, body, {
+      cardState: state.part107Extra,
+      createLoopAnimation,
+      easeInOut,
+      PAUSE_ICON,
+      PLAY_ICON,
+      markSolved
+    });
+  }
 
   if (state.mode === 'test' && state.test.answers[card.id]) {
     lockTestCardChoices(card.id);
@@ -2295,6 +2308,10 @@ document.getElementById('reset-deck-btn').addEventListener('click', () => {
       state.arset[c.id].chosen = null;
       state.arset[c.id].feedback = '';
       state.arset[c.id].feedbackType = '';
+    } else if (state.part107Extra[c.id]) {
+      state.part107Extra[c.id].chosen = null;
+      state.part107Extra[c.id].feedback = '';
+      state.part107Extra[c.id].feedbackType = '';
     } else if (state[c.id]) {
       state[c.id].chosen = null;
       state[c.id].feedback = '';
