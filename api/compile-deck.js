@@ -18,6 +18,16 @@ CRITICAL RULES:
 5. Keep shortLabel concise (e.g., "01 AI vs ML", "02 Prompting") so it fits cleanly in a navigation pill.
 6. Return ONLY valid JSON matching the requested schema—no markdown fences, no commentary.`;
 
+function extractJsonObject(text) {
+  const s = String(text || '').trim();
+  const start = s.indexOf('{');
+  const end = s.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('Response did not contain valid JSON.');
+  }
+  return JSON.parse(s.slice(start, end + 1));
+}
+
 function sanitizeDeck(raw, fallbackTitle) {
   const deckId = 'custom_' + Date.now().toString(36);
   const title = (raw.title || fallbackTitle || 'Custom Study Deck').trim().slice(0, 60);
@@ -214,9 +224,7 @@ Return a JSON object with this exact shape:
       return res.status(502).json({ error: `AI compiler error (${lastError})` });
     }
 
-    const cleanedJson = rawText.replace(/^
-```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-    const parsed = JSON.parse(cleanedJson);
+    const parsed = extractJsonObject(rawText);
     const deck = sanitizeDeck(parsed, title);
 
     if (!deck.cards.length) {
