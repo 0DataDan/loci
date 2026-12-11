@@ -51,6 +51,11 @@
       <span class="footer-hint">Tip: Swipe or use ← / → arrow keys</span>
       <button id="next-btn" type="button" class="btn btn-primary">Next Card →</button>
     </footer>
+
+    <div class="legal-footer">
+      <span>Saved locally in your browser · No account or tracking cookies</span>
+      <button id="open-privacy-btn" type="button" class="legal-link">Privacy &amp; Terms</button>
+    </div>
   </div>
 
   <!-- Deck Library Modal -->
@@ -129,6 +134,31 @@
           <button id="builder-submit-btn" type="submit" class="btn btn-primary">Generate Visual Deck →</button>
         </div>
       </form>
+    </div>
+  </div>
+
+
+  <!-- Privacy & Terms Modal -->
+  <div id="privacy-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="card-kicker">Privacy &amp; Terms</span>
+          <h2 id="privacy-title" class="modal-title">How LOCI Handles Your Notes</h2>
+        </div>
+        <button type="button" class="btn btn-subtle modal-close" data-close="privacy-modal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-intro" style="display:flex;flex-direction:column;gap:0.65rem;">
+        <p style="margin:0;"><strong>1. AI Deck Compilation:</strong> When you use <em>+ New Deck</em>, the text you paste is sent through LOCI’s serverless endpoint to the Google Gemini API solely to extract concepts and map them into visual cards. Do not paste passwords, personal data, or confidential documents.</p>
+        <p style="margin:0;"><strong>2. Zero Server Storage:</strong> LOCI has no database and does not store your notes, generated decks, or scores on any server. Custom decks and progress stay strictly in your browser’s <code>localStorage</code> and can be deleted anytime from the Deck Library.</p>
+        <p style="margin:0;"><strong>3. No Tracking Cookies:</strong> LOCI does not set advertising or third-party tracking cookies.</p>
+        <p style="margin:0;"><strong>4. Study Aid Disclaimer:</strong> LOCI is an independent visual study tool. Always verify official regulations and exam criteria with primary certification sources (such as 14 CFR Part 107 / FAA handbooks).</p>
+      </div>
+
+      <div class="builder-actions">
+        <button type="button" class="btn btn-primary" data-close="privacy-modal">Got it</button>
+      </div>
     </div>
   </div>
 

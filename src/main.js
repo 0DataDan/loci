@@ -3,6 +3,15 @@ import { ARSET_DECK, createInitialArsetState, mountArsetCard } from './decks/ars
 import { PART107_EXTRA_CARDS, PART107_EXTRA_ANSWERS, PART107_EXTRA_IDS, createInitialPart107ExtraState, mountPart107ExtraCard } from './decks/part107-extra.js';
 import { compileNotesLocally, mountTemplateCard, SAMPLE_CERT_TITLE, SAMPLE_CERT_NOTES } from './decks/templates.js';
 
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const STORAGE_KEY = 'loci_progress_v2';
 const CUSTOM_DECKS_KEY = 'loci_custom_decks_v1';
 
@@ -450,7 +459,7 @@ function renderLibraryModal() {
       return `
         <div class="deck-item${active ? ' is-active' : ''}" data-deck="${d.id}">
           <div>
-            <div class="deck-item-title">${d.label}</div>
+            <div class="deck-item-title">${escHtml(d.label)}</div>
             <div class="deck-item-meta mono">${d.cards.length} visual cards · ${solved}/${d.cards.length} solved</div>
           </div>
           <div class="deck-item-actions">
@@ -494,7 +503,7 @@ function renderLibraryModal() {
     return `
       <div class="deck-item${active ? ' is-active' : ''}" data-deck="${id}">
         <div>
-          <div class="deck-item-title">${d.label}</div>
+          <div class="deck-item-title">${escHtml(d.label)}</div>
           <div class="deck-item-meta">${presetDescs[id]}</div>
           <div class="deck-item-meta mono" style="margin-top:0.15rem;">${d.cards.length} cards · ${solved}/${d.cards.length} solved</div>
         </div>
@@ -590,7 +599,7 @@ function renderNav() {
     const isSolved = state.solved[card.id];
     const cls = ['nav-pill', isActive ? 'active' : '', isSolved ? 'solved' : ''].filter(Boolean).join(' ');
     const mark = isSolved ? '✓ ' : '';
-    return `<button type="button" class="${cls}" data-idx="${idx}">${mark}${card.shortLabel}</button>`;
+    return `<button type="button" class="${cls}" data-idx="${idx}">${mark}${escHtml(card.shortLabel)}</button>`;
   }).join('');
 
   nav.querySelectorAll('.nav-pill').forEach(btn => {
@@ -634,7 +643,7 @@ function buildTakeawayHtml(card) {
     const total = state.test.order.length;
     const allDone = Object.keys(state.test.answers).length === total;
     return `
-      <p class="takeaway-rule"><strong>Key takeaway:</strong> ${card.takeaway}</p>
+      <p class="takeaway-rule"><strong>Key takeaway:</strong> ${escHtml(card.takeaway)}</p>
       ${allDone ? '<div style="margin-top:0.35rem;"><button id="inline-view-score" type="button" class="btn btn-primary">View Exam Results →</button></div>' : ''}
     `;
   }
@@ -649,10 +658,10 @@ function buildTakeawayHtml(card) {
     `;
   }
   return `
-    <p class="takeaway-rule"><strong>Key takeaway:</strong> ${card.takeaway}</p>
+    <p class="takeaway-rule"><strong>Key takeaway:</strong> ${escHtml(card.takeaway)}</p>
     <details class="why-details">
       <summary>Why this matters</summary>
-      <p>${card.why}</p>
+      <p>${escHtml(card.why)}</p>
     </details>
   `;
 }
@@ -743,8 +752,8 @@ function renderTestResults() {
         <div class="results-row-left">
           <span class="results-mark ${ok ? 'ok' : 'err'}">${ok ? '✓' : '✕'}</span>
           <div>
-            <div class="results-item-title">Q${i + 1} · ${card.title}</div>
-            <div class="results-item-cat">${card.category}</div>
+            <div class="results-item-title">Q${i + 1} · ${escHtml(card.title)}</div>
+            <div class="results-item-cat">${escHtml(card.category)}</div>
           </div>
         </div>
         <button type="button" class="btn btn-subtle review-jump-btn" data-card="${cid}">Review →</button>
@@ -755,7 +764,7 @@ function renderTestResults() {
   stage.innerHTML = `
     <div class="results-header">
       <div>
-        <span class="card-kicker">${deck.label} · Shuffled Exam Report</span>
+        <span class="card-kicker">${escHtml(deck.label)} · Shuffled Exam Report</span>
         <h2 class="results-score-big">${correctCount} / ${total} <span style="font-size:1.35rem;color:var(--ink-secondary);font-weight:500;">(${pct}%)</span></h2>
       </div>
       <span class="results-stamp ${passed ? 'pass' : 'fail'}">${passed ? 'Passing · ≥70%' : 'Needs Review · <70%'}</span>
@@ -803,13 +812,13 @@ function renderCard() {
 
   stage.innerHTML = `
     <header class="card-header">
-      <span class="card-kicker">${card.category}</span>
-      <h2 class="card-title">${card.title}</h2>
+      <span class="card-kicker">${escHtml(card.category)}</span>
+      <h2 class="card-title">${escHtml(card.title)}</h2>
     </header>
 
     <div id="challenge-bar" class="challenge-bar${isSolved ? ' is-solved' : ''}">
       <span id="challenge-tag" class="challenge-tag">${state.mode === 'test' ? (state.test.answers[card.id] ? (state.test.answers[card.id].correct ? `Question ${state.test.index + 1} · Correct ✓` : `Question ${state.test.index + 1} · Missed`) : `Exam Question ${state.test.index + 1} of ${state.test.order.length}`) : (isSolved ? 'Solved ✓' : 'Challenge')}</span>
-      <p class="challenge-text">${card.challenge}</p>
+      <p class="challenge-text">${escHtml(card.challenge)}</p>
     </div>
 
     <div id="card-body" style="display:flex;flex-direction:column;gap:0.9rem;"></div>
@@ -2516,6 +2525,18 @@ stageEl.addEventListener('click', e => {
 
 
 // Deck Library & + New Deck Modal Wiring
+
+const privacyBtn = document.getElementById('open-privacy-btn');
+if (privacyBtn) {
+  privacyBtn.addEventListener('click', () => openModal('privacy-modal'));
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['library-modal', 'create-modal', 'privacy-modal'].forEach(closeModal);
+  }
+});
+
 document.getElementById('open-library-btn').addEventListener('click', () => openModal('library-modal'));
 document.getElementById('open-create-btn').addEventListener('click', () => openModal('create-modal'));
 document.getElementById('library-new-btn').addEventListener('click', () => {

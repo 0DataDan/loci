@@ -125,10 +125,89 @@ function sanitizeDeck(raw, fallbackTitle) {
   };
 }
 
+
+// In-memory per-instance rate limiter & origin guard
+const RATE_SHORT = new Map(); // max 12 req / 60s per IP
+const RATE_LONG = new Map();  // max 45 req / 1h per IP
+const MAX_BODY_CHARS = 100000;
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function checkBucket(map, ip, maxReqs, windowMs) {
+  const now = Date.now();
+  const recent = (map.get(ip) || []).filter(ts => now - ts < windowMs);
+  if (recent.length >= maxReqs) {
+    map.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  map.set(ip, recent);
+  if (map.size > 1000) {
+    const oldestKey = map.keys().next().value;
+    map.delete(oldestKey);
+  }
+  return true;
+}
+
+function checkRateLimit(req) {
+  const ip = getClientIp(req);
+  const okShort = checkBucket(RATE_SHORT, ip, 12, 60 * 1000);
+  const okLong = checkBucket(RATE_LONG, ip, 45, 60 * 60 * 1000);
+  return okShort && okLong;
+}
+
+function isAllowedOrigin(req) {
+  const host = (req.headers.host || '').toLowerCase();
+  const origin = req.headers.origin || '';
+  const referer = req.headers.referer || '';
+  const sourceUrl = origin || referer;
+
+  if (!sourceUrl) {
+    // Allow local dev tools without Origin; require Origin/Referer in production
+    return process.env.VERCEL_ENV !== 'production';
+  }
+  try {
+    const parsed = new URL(sourceUrl);
+    const srcHost = parsed.host.toLowerCase();
+    if (srcHost === host) return true;
+    if (srcHost.startsWith('localhost:') || srcHost.startsWith('127.0.0.1:')) return true;
+    if (srcHost.endsWith('.vercel.app') && srcHost.includes('loci')) return true;
+    const extra = (process.env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map(s => s.trim().toLowerCase())
+      .filter(Boolean);
+    return extra.includes(srcHost);
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  if (!isAllowedOrigin(req)) {
+    return res.status(403).json({ error: 'Forbidden origin.' });
+  }
+
+  if (!checkRateLimit(req)) {
+    res.setHeader('Retry-After', '60');
+    return res.status(429).json({ error: 'Rate limit reached. Please wait a minute before generating more cards.' });
+  }
+
+  const contentLength = Number(req.headers['content-length'] || 0);
+  if (contentLength > MAX_BODY_CHARS) {
+    return res.status(413).json({ error: 'Request payload is too large. Please paste smaller sections.' });
+  }
+
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
