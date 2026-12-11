@@ -5,3 +5,4 @@ dist
 .env
 .env.*
 apply-loci-hardening.sh
+apply-loci-polish.sh
